@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Read kernel ABI numbers from a device's own kernel modules (.ko files).
 
-Prints the symbol CRCs that odin_npu.ko imports, the vermagic string, the struct module
+Prints the symbol CRCs that enable_cdsp_own.ko imports, the vermagic string, the struct module
 size and init/exit offsets, and the kCFI hashes of init_module/cleanup_module, as voted by
-all modules found. Use it to rebuild src/kmi_odin3portal.S for another kernel.
+all modules found. Use it to adapt src/mod_meta.S for another kernel.
 
 Usage: copy /vendor_dlkm/lib/modules and /system_dlkm/lib/modules off the device (root),
 then: python3 extract_kmi.py <folder> [<folder> ...]

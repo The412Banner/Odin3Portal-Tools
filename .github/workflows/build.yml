@@ -17,16 +17,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install clang, lld, llvm
-        run: sudo apt-get update -q && sudo apt-get install -y -q clang lld llvm
+      - name: Install clang/lld 21 (same version as the device build)
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh 21
+          clang-21 --version | head -1
       - name: Build and package
         env:
           NPU_VERSION: ${{ inputs.npu_version || 'v1.0.0-pre1' }}
           ROOTKIT_VERSION: ${{ inputs.rootkit_version || 'v1.0.0-pre1' }}
-        run: |
-          echo "NDK: $ANDROID_NDK_LATEST_HOME"
-          sh package.sh
-          test -f out/npu/npu_ping
+          CLANG: clang-21
+          LLD: ld.lld-21
+          OBJCOPY: llvm-objcopy-21
+        run: sh package.sh
       - uses: actions/upload-artifact@v4
         with:
           name: odin-npu

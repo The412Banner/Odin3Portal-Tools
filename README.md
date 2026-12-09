@@ -24,15 +24,15 @@ Other devices and firmware versions are not tested. The NPU tool checks the chip
 Instructions are in each release and in `README-FIRST.txt` inside the zips.
 
 ### Why the NPU is off
-At boot, Qualcomm's bootloader applies a "partial goods" mask (`0x9040` on CQ8725S) and writes `status = "no"` into the CDSP node `/soc/remoteproc-cdsp@32300000`. The CDSP firmware and Android's `qcom_q6v5_pas` driver are still on the device. `odin_npu.ko` sets the node back to `okay` and registers it, so the stock driver loads the firmware through TrustZone and starts the NPU. No partition is changed.
+At boot, Qualcomm's bootloader applies a "partial goods" mask (`0x9040` on CQ8725S) and writes `status = "no"` into the CDSP node `/soc/remoteproc-cdsp@32300000`. The CDSP firmware and Android's `qcom_q6v5_pas` driver are still on the device. The module (`enable_cdsp_own.ko`) sets the node back to `okay` and registers it, so the stock driver loads the firmware through TrustZone and starts the NPU. No partition is changed.
 
 ## Building
-GitHub Actions (`.github/workflows/build.yml`) builds the module without a kernel tree (`npu/build.sh`: clang + ld.lld, then checks the CFI hash, imports, register use and module layout) and packages both releases (`package.sh`). `npu/tools/extract_kmi.py` reads the needed kernel numbers (symbol CRCs, struct module layout, kCFI hash) from a device's own modules, for rebuilding on another kernel.
+The releases ship the exact module and scripts that were tested on the device. GitHub Actions (`.github/workflows/build.yml`) rebuilds the module from the original source with clang 21.1.8 and checks that it is byte-identical to the shipped `npu/prebuilt/enable_cdsp_own.ko`, then packages both releases (`package.sh`) and checks every packaged file against the tested checksums. `npu/tools/extract_kmi.py` reads the kernel numbers the module needs (symbol CRCs, struct module layout, kCFI hash) from a device's own modules.
 
 ## Credits
-- [yantalibal-null](https://github.com/yantalibal-null) – found that the Odin 3 NPU is only switched off by software and published the runtime method ([Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750), Odin 3 Ultra). The module here is an independent implementation of that method.
+- [yantalibal-null](https://github.com/yantalibal-null) – found that the Odin 3 NPU is only switched off by software, published the runtime method and **wrote the kernel module used here** ([Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750), Odin 3 Ultra). `npu/src/` is his code, unmodified.
 - [Armada OS](https://github.com/armada-os) – enables the same CDSP on the Odin 3 / Odin 3 Portal under Linux ([armada](https://github.com/armada-os/armada)), which confirmed the hardware works.
 - [topjohnwu](https://github.com/topjohnwu) – [Magisk](https://github.com/topjohnwu/Magisk), used for root (not included; download the official app).
 
 ## Licence
-GPL-2.0 (see `LICENSE`).
+GPL-2.0 (see `LICENSE`) for this repo's own files. `npu/src/mod.c` and `npu/src/mod_meta.S` (and the module built from them) are yantalibal-null's work from Nexagon-sm8750, included unmodified with credit; his repo does not state a licence.

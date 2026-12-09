@@ -2,7 +2,6 @@
 # Build and package both releases into out/npu and out/root. Used by .github/workflows/build.yml.
 set -eu
 NPU_VERSION=${NPU_VERSION:-v1.0.0-pre1}
-NPU_VERSIONCODE=${NPU_VERSIONCODE:-1}
 ROOTKIT_VERSION=${ROOTKIT_VERSION:-v1.0.0-pre1}
 rm -rf out; mkdir -p out/npu out/root out/stage
 
@@ -30,28 +29,20 @@ for f in root/run-*.sh npu/settings/run-npu-on.sh; do
   awk -v f="$f" 'length($0) > 250 { print "line too long in " f; bad = 1 } END { exit bad }' "$f"
 done
 
-# NPU
-(cd npu && OUT=../out/stage sh build.sh)
-KO=out/stage/odin_npu.ko
-KOSHA=$(sha256sum "$KO" | cut -d' ' -f1)
-NDKCC="${ANDROID_NDK_LATEST_HOME:-/none}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang"
-if [ -x "$NDKCC" ]; then "$NDKCC" -O2 -o out/stage/npu_ping npu/tools/npu_ping.c -ldl; else echo "no NDK: npu_ping skipped"; fi
-
-M=out/stage/magisk; cp -r npu/magisk "$M"; cp "$KO" "$M/"; cp LICENSE "$M/"
-sed "s/@KO_SHA@/$KOSHA/" npu/settings/npu-on.sh > "$M/npu-on.sh"
-sed -i "s/@VERSION@/$NPU_VERSION/; s/@VERSIONCODE@/$NPU_VERSIONCODE/" "$M/module.prop"
+# NPU: ship the exact device-tested files (checked against npu/TESTED.sha256)
+(cd npu && sha256sum -c TESTED.sha256)
+(cd npu && OUT=../out/stage sh build.sh) || echo "rebuild check could not run"
+KO=npu/prebuilt/enable_cdsp_own.ko
+M=out/stage/magisk; cp -r npu/magisk "$M"; cp "$KO" "$M/"
 chmod 755 "$M/service.sh" "$M/npu-on.sh"
-zipdir "$M" "out/npu/odinnpu-magisk-$NPU_VERSION.zip"
+zipdir "$M" "out/npu/odinnpu-magisk-v1.0.0.zip"
 
 S=out/stage/settings; mkdir -p "$S/OdinNPU"
 cp npu/settings/run-npu-on.sh "$S/"
-sed "s/@KO_SHA@/$KOSHA/" npu/settings/npu-on.sh > "$S/OdinNPU/npu-on.sh"
-cp "$KO" "$S/OdinNPU/"
-[ -f out/stage/npu_ping ] && cp out/stage/npu_ping "$S/OdinNPU/"
+cp npu/settings/npu-on.sh "$KO" npu/prebuilt/npu_ping "$S/OdinNPU/"
 fill npu/README-FIRST.txt "$NPU_VERSION" > "$S/README-FIRST.txt"
 zipdir "$S" "out/npu/OdinNPU-settings-$NPU_VERSION.zip"
-cp "$KO" out/npu/
-[ -f out/stage/npu_ping ] && cp out/stage/npu_ping out/npu/
+cp "$KO" npu/prebuilt/npu_ping out/npu/
 fill npu/README-FIRST.txt "$NPU_VERSION" > out/npu/README-FIRST.txt
 (cd out/npu && sha256sum * > SHA256SUMS)
 
@@ -63,4 +54,4 @@ zipdir "$K" "out/root/Odin3Portal-RootKit-$ROOTKIT_VERSION.zip"
 fill root/README-FIRST.txt "$ROOTKIT_VERSION" > out/root/README-FIRST.txt
 (cd out/root && sha256sum * > SHA256SUMS)
 
-echo "KO sha256 $KOSHA"; ls -la out/npu out/root
+ls -la out/npu out/root

@@ -11,7 +11,7 @@ fi
 until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
 sleep 10
 touch "$MODDIR/.attempt"; sync
-NPU_KO="$MODDIR/odin_npu.ko" NPU_LOG="$LOG" /system/bin/sh "$MODDIR/npu-on.sh"
+NPU_KO="$MODDIR/enable_cdsp_own.ko" NPU_LOG="$LOG" /system/bin/sh "$MODDIR/npu-on.sh"
 rm -f "$MODDIR/.attempt"; sync
 D=/storage/emulated/0/Download/OdinNPU
 [ -d "$D" ] && cp -f "$LOG" "$D/npu-boot.log" 2>/dev/null
