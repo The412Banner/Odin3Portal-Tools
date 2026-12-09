@@ -2,6 +2,12 @@ A growing set of tools for the AYN Odin 3 Portal, built and tested on the device
 
 > **Disclaimer:** Use these tools at your own risk. They change how your device starts and runs; a mistake can stop it from booting or cause data loss. The authors are not liable for any damage, data loss or other problems caused by using or misusing these methods. Rooting and changing system behaviour can void your AYN warranty. This project is not made, supported or endorsed by AYN and is not affiliated with AYN in any way.
 
+## Odin 3 Portal spec sheet
+
+Everything a read-only root scan of the Odin 3 Portal found: chip, CPU, GPU, memory, storage, screen, battery, controls, audio, wireless, software and temperature limits, on one page you can open and share in any browser.
+
+**[Open the spec sheet](https://the412banner.github.io/Odin3Portal-Tools/spec-sheet.html)**
+
 ## Tools
 
 | Tool | Release | What it does | Needs |
@@ -22,8 +28,6 @@ Each release has step-by-step directions, and every zip contains a `README-FIRST
 | Bootloader | reports unlocked (orange) from the factory |
 
 The tools were tested on this firmware only. The NPU tool checks the chip and the exact kernel and does nothing anywhere else. After an AYN firmware update, check the release notes before using a tool again.
-
-**Full spec sheet** of this unit (chip, memory, storage, screen, battery, controls, temperature limits), from a read-only root scan: [the412banner.github.io/Odin3Portal-Tools/spec-sheet.html](https://the412banner.github.io/Odin3Portal-Tools/spec-sheet.html)
 
 ## How the tools work
 
