@@ -7,7 +7,7 @@ A growing set of tools for the AYN Odin 3 Portal, built and tested on the device
 | Tool | Release | What it does | Needs |
 |---|---|---|---|
 | [Root kit](root/) | [`rootkit-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/rootkit-v1.0.0) | Roots the Odin with Magisk using AYN's built-in *Run script as Root*: backs up the boot partitions, flashes a Magisk-patched init_boot to the active slot after checks, restores stock. | Nothing but the device and the official Magisk app |
-| [NPU](npu/) | [`npu-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.0) | Turns on the Hexagon NPU (CDSP): Magisk module for every start, or a *Run script as Root* script until the next restart. | Root (Magisk) or *Run script as Root* |
+| [NPU](npu/) | [`npu-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.0) | Turns on the Hexagon NPU (CDSP): Magisk module for every start, or a *Run script as Root* script until the next restart, plus a check script that writes NPU on/off to a file. | Root (Magisk) or *Run script as Root* |
 
 Each release has step-by-step directions, and every zip contains a `README-FIRST.txt`. Release tags are `<tool>-v<version>`.
 

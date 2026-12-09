@@ -25,7 +25,7 @@ fill() { # fill FILE VERSION > out : replace @VERSION@ and @DISCLAIMER@
 
 # checks: shell syntax, launcher lines short enough for AYN's runner (it cuts at 256 chars)
 for f in npu/settings/*.sh npu/magisk/*.sh root/*.sh root/RetroidRoot/tools/*.sh; do sh -n "$f"; done
-for f in root/run-*.sh npu/settings/run-npu-on.sh; do
+for f in root/run-*.sh npu/settings/run-*.sh; do
   awk -v f="$f" 'length($0) > 250 { print "line too long in " f; bad = 1 } END { exit bad }' "$f"
 done
 
@@ -38,7 +38,7 @@ chmod 755 "$M/service.sh" "$M/npu-on.sh"
 zipdir "$M" "out/npu/odinnpu-magisk-v1.0.0.zip"
 
 S=out/stage/settings; mkdir -p "$S/OdinNPU"
-cp npu/settings/run-npu-on.sh "$S/"
+cp npu/settings/run-npu-on.sh npu/settings/run-npu-check.sh "$S/"
 cp npu/settings/npu-on.sh "$KO" npu/prebuilt/npu_ping "$S/OdinNPU/"
 fill npu/README-FIRST.txt "$NPU_VERSION" > "$S/README-FIRST.txt"
 zipdir "$S" "out/npu/OdinNPU-settings-$NPU_VERSION.zip"

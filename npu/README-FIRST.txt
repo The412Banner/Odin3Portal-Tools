@@ -13,12 +13,23 @@ A) AUTOMATIC AT EVERY START (needs Magisk root)
    Off again: Magisk > Modules > switch "Odin NPU" off > restart.
 
 B) MANUAL, UNTIL THE NEXT RESTART (this zip; uses AYN's built-in Run script as Root)
-   1. Extract this zip into Download, so you have Download/run-npu-on.sh and Download/OdinNPU/.
-   2. Settings > Handheld Settings > Advanced > Run script as Root > pick Download/run-npu-on.sh
-   3. Read Download/OdinNPU/npu-on-result.txt : "NPU ON" (or "NPU already ON").
+   1. Extract this zip into Download. Best: Download/run-npu-on.sh and Download/OdinNPU/.
+      If your file manager puts it in its own folder (e.g. Download/OdinNPU-settings-@VERSION@/),
+      that works too, up to two folders below Download.
+   2. Settings > Handheld Settings > Advanced > Run script as Root > pick run-npu-on.sh
+      (not OdinNPU/npu-on.sh: that one only works when run-npu-on.sh starts it).
+   3. Read npu-on-result.txt in the OdinNPU folder: "NPU ON" (or "NPU already ON"), or a STOP line
+      that says why nothing was loaded. No result file? Read Download/OdinNPU-launcher-error.txt.
    Off again: restart the device.
 
-CHECK (Termux as root, or adb shell + su):
+C) CHECK WITHOUT TERMUX (changes nothing)
+   Run script as Root > pick run-npu-check.sh, then read Download/OdinNPU-check.txt:
+   "NPU: ON" or "NPU: OFF", plus device, firmware, kernel and where the files are.
+   Send that file when asking for help.
+   Not tested: whether AI benchmark apps use the NPU on this chip. A low score alone does not
+   show that the NPU is off; use this check.
+
+CHECK WITH ROOT (Termux as root, or adb shell + su):
    for r in /sys/class/remoteproc/*; do echo $(cat $r/name) $(cat $r/state); done
      -> 32300000.remoteproc-cdsp running
    ls -l /dev/fastrpc-cdsp

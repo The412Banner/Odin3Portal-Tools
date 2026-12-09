@@ -1,10 +1,12 @@
 #!/system/bin/sh
 # Odin NPU on: starts the Hexagon NPU (CDSP) until the next restart. Safe to run again.
-# Used by the Settings launcher (Download/run-npu-on.sh) and the Magisk module "odinnpu".
+# Started by the Settings launcher run-npu-on.sh. Do not pick this file itself in Run script as Root:
+# that runner sends every line on its own, so the next line stops it and writes Download/OdinNPU-launcher-error.txt.
 # Method: runtime CDSP enable from yantalibal-null/Nexagon-sm8750 (Odin 3 Ultra guide).
+case "$0" in *npu-on.sh) ;; *) echo "$(date '+%F %T') wrong file picked: pick run-npu-on.sh, not OdinNPU/npu-on.sh" >> /storage/emulated/0/Download/OdinNPU-launcher-error.txt; exit 1;; esac
 KO_SHA=a06279d165713227cb8ee0e36967ccb83309278d814de34979953e5253815c1c
 KO=${NPU_KO:-$(dirname "$0")/enable_cdsp_own.ko}
-LOG=${NPU_LOG:-/storage/emulated/0/Download/OdinNPU/npu-on-result.txt}
+LOG=${NPU_LOG:-$(dirname "$0")/npu-on-result.txt}
 say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 cdsp_state() {
   for r in /sys/class/remoteproc/remoteproc*; do
@@ -22,9 +24,10 @@ else
   if grep -q '^enable_cdsp_kcfi ' /proc/modules; then say "STOP: module already loaded but NPU is $st"; exit 1; fi
   if [ ! -f "$KO" ]; then say "STOP: $KO missing"; exit 1; fi
   if [ "$(sha256sum "$KO" | cut -d' ' -f1)" != "$KO_SHA" ]; then say "STOP: module file changed, not loaded"; exit 1; fi
+  TMPKO=/data/local/tmp/npu/enable_cdsp_own.ko
   mkdir -p /data/local/tmp/npu
-  cp "$KO" /data/local/tmp/npu/enable_cdsp_own.ko && chmod 644 /data/local/tmp/npu/enable_cdsp_own.ko
-  /system/bin/insmod /data/local/tmp/npu/enable_cdsp_own.ko; rc=$?
+  cp "$KO" "$TMPKO" && chmod 644 "$TMPKO"
+  /system/bin/insmod "$TMPKO"; rc=$?
   i=0
   while [ $i -lt 30 ] && [ "$(cdsp_state)" != "running" ]; do sleep 1; i=$((i+1)); done
   st=$(cdsp_state)
