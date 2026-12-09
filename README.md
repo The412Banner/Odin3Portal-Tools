@@ -29,6 +29,25 @@ The tools were tested on this firmware only. The NPU tool checks the chip and th
 
 **NPU.** At boot, Qualcomm's bootloader applies a "partial goods" mask (`0x9040` on CQ8725S) and writes `status = "no"` into the CDSP node `/soc/remoteproc-cdsp@32300000`. The firmware and Android's own `qcom_q6v5_pas` driver are still on the device. The module (`enable_cdsp_own.ko`) sets the node back to `okay` and registers it, so the stock driver starts the NPU through TrustZone. No partition is changed.
 
+## NPU test results
+
+Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by the `npu-v1.0.0` Magisk module, and compared with a KONKR Pocket FIT Elite (Snapdragon 8 Elite, SM8750P) whose NPU is on from the factory. The values are what the running NPU itself reports over FastRPC (`remote_handle_control`, `DSPRPC_GET_DSP_INFO`, CDSP domain).
+
+| | Odin 3 Portal (NPU turned on by this tool) | Pocket FIT Elite (NPU on from the factory) |
+|---|---|---|
+| Hexagon version (`ARCH_VER`) | `0x8c79` = V79 | `0x8c79` = V79 |
+| HVX vector units, 128-byte | 6 | 6 |
+| VTCM (fast on-chip memory) | 8 MiB × 1 | 8 MiB × 1 |
+| Unsigned processes supported (what apps use) | yes | yes |
+| HMX matrix unit report (depth / spatial) | 0 / 0 | 0 / 0 |
+| Open a stock code module, signed process | OK | OK |
+| Open a stock code module, unsigned process | OK | – (not run) |
+
+- The NPU starts by itself after a cold restart with the Magisk module (`insmod rc=0, NPU state: running`), and no CDSP errors or crashes were seen during or after the tests.
+- The HMX values read 0 on both devices, so this is how the firmware reports them, not a missing unit. With the NPU on, the Odin also registers the same NPU thermal controls as the Elite (`cdsp_sw_hvx`, `cdsp_sw_hmx`).
+- Not measured yet: AI speed with a real workload (QNN HTP, llama.cpp Hexagon backend).
+- Repeat the test as root: `npu/tools/npu_check.c`, `npu/tools/npu_check_unsigned.c` and `npu_ping` (build with any Android aarch64 clang; run with `ADSP_LIBRARY_PATH="/vendor/dsp/cdsp;/vendor/lib/rfsa/adsp;/vendor/dsp"`).
+
 ## Repository layout
 
 | Folder | |

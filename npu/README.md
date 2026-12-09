@@ -11,6 +11,7 @@ Only for: Odin 3 Portal, chip CQ8725S, kernel `6.6.87-android15-8-maybe-dirty-4k
 | `magisk/` | Magisk module `odinnpu` v1.0.0: waits for boot, loads the module, crash guard (a start-up that never finished switches the module off) |
 | `settings/` | `npu-on.sh` + one-line launcher `run-npu-on.sh` for Run script as Root (AYN's runner cuts lines at 256 characters) |
 | `prebuilt/npu_ping`, `tools/npu_ping.c` | test: asks the NPU to load a stock code module over FastRPC (`0` = it ran) |
+| `tools/npu_check.c`, `tools/npu_check_unsigned.c` | test: asks the running NPU for its capabilities (Hexagon version, HVX, VTCM, unsigned processes) and opens a stock module in a signed and an unsigned process; results in the main README |
 | `tools/extract_kmi.py` | reads symbol CRCs / module layout / kCFI hash from a device's own modules (to adapt `mod_meta.S` to another kernel) |
 
 `npu-on.sh` checks the chip, the exact kernel and the module's checksum before loading it. After the NPU is on, it opens `/dev/fastrpc-cdsp` to apps (mode 0666) and starts Qualcomm's `vendor.cdsprpcd` helper.
