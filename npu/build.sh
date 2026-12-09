@@ -15,8 +15,10 @@ rm -f "$OUT/odin_npu.o" "$OUT/kmi.o" "$OUT/odin_npu.full.ko"
 # checks
 D=$(llvm-objdump -d --no-show-raw-insn --no-leading-addr "$OUT/odin_npu.ko" | grep -v -E "^\s*$|>:$|^Disassembly|file format")
 echo "$D" | grep -q "36b1c5a6" || { echo "FAIL: kCFI hash missing"; exit 1; }
-if echo "$D" | grep -E "\bx18\b|\bw18\b" >/dev/null; then echo "FAIL: x18 used (shadow call stack register)"; exit 1; fi
-if echo "$D" | grep -E "\b[qvd][0-9]+\b" >/dev/null; then echo "FAIL: FP/SIMD register used"; exit 1; fi
+BAD=$(echo "$D" | grep -E "[[:space:],\[]([xw]18)([[:space:],\]]|$)" || true)
+[ -z "$BAD" ] || { echo "FAIL: x18 used (shadow call stack register):"; echo "$BAD"; exit 1; }
+BAD=$(echo "$D" | grep -v -E "^[[:space:]]*\.word" | grep -E "[[:space:],\[{]([qdshv][0-9]{1,2})(\.[0-9a-z]+)?([[:space:],\]}]|$)" || true)
+[ -z "$BAD" ] || { echo "FAIL: FP/SIMD register used:"; echo "$BAD"; exit 1; }
 U=$(llvm-objdump -t "$OUT/odin_npu.ko" | awk '$0 ~ /\*UND\*/ {print $NF}' | sort | tr '\n' ' ')
 [ "$U" = "_printk of_find_node_opts_by_path of_find_property of_platform_device_create " ] || { echo "FAIL: unexpected imports: $U"; exit 1; }
 R=$(llvm-objdump -r "$OUT/odin_npu.ko" | awk '/RELOCATION RECORDS FOR \[\.gnu\.linkonce\.this_module\]/{f=1;next} /RELOCATION RECORDS/{f=0} f && $3=="init_module"{print $1}')
