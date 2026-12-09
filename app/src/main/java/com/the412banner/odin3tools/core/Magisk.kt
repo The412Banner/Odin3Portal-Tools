@@ -46,4 +46,19 @@ object Magisk {
 
     fun openIntent(ctx: Context): Intent? =
         ctx.packageManager.getLaunchIntentForPackage(PKG)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Magisk app 31.1 (31100) removed the root pop-up: apps are allowed ahead of time in its Superuser tab. */
+    const val NO_PROMPT_CODE = 31100L
+
+    fun versionCode(ctx: Context): Long? =
+        runCatching { ctx.packageManager.getPackageInfo(PKG, 0).longVersionCode }.getOrNull()
+
+    /** Opens Magisk on its Superuser tab (same extra as Magisk's own launcher shortcut). */
+    fun superuserIntent(ctx: Context): Intent? = openIntent(ctx)?.putExtra("section", "superuser")
+
+    /** True while Magisk runs: its su/magisk files are visible to apps (on the Odin in /product/bin). */
+    fun active(): Boolean {
+        val dirs = System.getenv("PATH")?.split(':').orEmpty() + listOf("/debug_ramdisk", "/sbin")
+        return dirs.any { d -> runCatching { File(d, "magisk").exists() || File(d, "su").exists() }.getOrDefault(false) }
+    }
 }

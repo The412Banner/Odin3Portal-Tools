@@ -58,7 +58,7 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 
 | Folder | |
 |---|---|
-| `root/` | root kit: `run-1` … `run-5` launchers, `RetroidRoot/tools/`, directions |
+| `root/` | root kit: `run-1` … `run-6` launchers, `RetroidRoot/tools/`, directions |
 | `npu/` | NPU tool: module source, tested prebuilt files, Magisk module, Settings script, test tools |
 | `docs/` | the spec sheet web page (GitHub Pages) |
 | `package.sh` | builds every release zip; files that were tested on the device are checked against their recorded checksums (`npu/TESTED.sha256`) |

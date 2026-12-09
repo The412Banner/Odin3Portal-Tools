@@ -70,9 +70,9 @@ val ROOT_STEPS = listOf(
     RootStep(3, "Install Magisk and patch init_boot", "Install the official Magisk app, then in Magisk: Install > Select and Patch a File > pick the init_boot backup of the active slot. Magisk saves Download/magisk_patched-*.img."),
     RootStep(4, "Flash patched init_boot", "Checks the backup, the patched image and the partition, then writes init_boot of the active slot only and reads it back. Does not restart.",
         "3-flash-init-boot", "RetroidRoot/flash-result.txt", "===== END", risky = true),
-    RootStep(5, "Restart", "Restart the device, then open the Magisk app once and allow root for this app when asked."),
-    RootStep(6, "Root check", "Checks Magisk, the slot and the boot state after the restart. Changes nothing.",
-        "5-root-check", "RetroidRoot/root-check.txt", "===== END"),
+    RootStep(5, "Restart", "Restart the device. If Magisk asks for additional setup, let it finish (one more restart)."),
+    RootStep(6, "Allow this app and check", "Allows O3P Tools in Magisk (Magisk 31.1 has no root pop-up), then checks Magisk, the slot and the boot state.",
+        "6-allow-app", "RetroidRoot/allow-app.txt", "===== END"),
 )
 val RESTORE_STEP = RootStep(0, "Restore stock init_boot", "Writes your backup of init_boot back to the active slot and checks it. Root is gone after a restart.",
     "4-restore-init-boot", "RetroidRoot/restore-result.txt", "===== END", risky = true)
@@ -145,6 +145,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val logSource = MutableStateFlow(LogSource.APP)
     private var logJob: Job? = null
     private var actionJob: Job? = null
+    private var autoDetailsTried = false
 
     init {
         viewModelScope.launch(Dispatchers.Main) {
@@ -178,6 +179,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val s = runCatching { StatusLoader.load(ctx) }.getOrElse { status.value.copy(loaded = true) }
             status.value = s
             refreshing.value = false
+            if (s.rooted && s.npu == NpuState.RUNNING && npuDetails.value == null && !autoDetailsTried && busy.value == null && Tools.hasCheckTools()) {
+                autoDetailsTried = true
+                readDetails()
+            }
             log("status: root=${if (s.rooted) "Magisk ${s.magiskVersion}" else "no"}, npu=${s.npu.name.lowercase()}, module=${s.module.name.lowercase()}, file access=${s.fileAccess}")
         }
     }
@@ -203,14 +208,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stepStates(s: DeviceStatus): Map<Int, StepState> {
         val k = s.kit
-        val rooted = s.rooted || k.rootCheckMagisk
+        val rooted = s.rooted || s.magiskActive || k.rootCheckMagisk
         val done = mapOf(
             1 to (k.deviceInfo || rooted),
             2 to (k.backup || rooted),
             3 to (k.patched != null || rooted),
             4 to (k.flashResult?.startsWith("RESULT: OK") == true || rooted),
             5 to rooted,
-            6 to rooted,
+            6 to s.rooted,
         )
         var activeSet = false
         return (1..6).associateWith { n ->
@@ -345,6 +350,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openMagisk() { Magisk.openIntent(ctx)?.let { launchIntent(it) } ?: snack("Magisk is not installed") }
 
+    /** Magisk 31.1+ has no pop-up: open its Superuser tab, the app checks again when the user comes back (ON_RESUME). */
+    fun openMagiskSuperuser() {
+        val i = Magisk.superuserIntent(ctx) ?: run { snack("Magisk app is not installed"); return }
+        log("open Magisk superuser tab")
+        launchIntent(i)
+        snack("Tap + and pick O3P Tools")
+    }
+
+    /** Root kit step 6 through AYN's Run script as Root: allows this app in Magisk without opening Magisk. */
+    fun allowViaSettings() = runRootStep(ROOT_STEPS.first { it.n == 6 })
+
     fun findPatched() = action("find") {
         val p = Storage.newest("magisk_patched-", ".img")
         if (p != null) rootConsole.add("found Download/$p", Kind.OK) else rootConsole.add("no Download/magisk_patched-*.img yet", Kind.WARN)
@@ -352,7 +368,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun grantRoot() = action("grant") {
         val ok = Shell.checkRoot()
-        snack(if (ok) "Root granted" else "No root: open Magisk and allow this app")
+        val s = status.value
+        when {
+            ok -> snack("Root granted")
+            Magisk.active() && (Magisk.versionCode(ctx) ?: 0L) >= Magisk.NO_PROMPT_CODE -> openMagiskSuperuser()
+            Magisk.active() -> snack("No root: allow O3P Tools on the Magisk pop-up")
+            else -> snack(if (s.magiskApp != null) "Magisk is not running yet: finish the root kit" else "Not rooted: use the root kit")
+        }
     }
 
     // ---------------------------------------------------------------- NPU
@@ -496,7 +518,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun buildReport(c: LineBuffer, from: Int): String {
         val s = status.value
-        val head = "Odin 3 Portal Tools ${BuildConfig.VERSION_NAME} test report\n" +
+        val head = "O3P Tools ${BuildConfig.VERSION_NAME} test report\n" +
             "device: ${s.model} / ${s.soc} / ${s.firmware}\nkernel: ${s.kernel}\nroot: ${s.magiskVersion ?: "no"}\n\n"
         return head + c.lines.drop(from).joinToString("\n") { "${it.time} ${it.text}" } + "\n"
     }

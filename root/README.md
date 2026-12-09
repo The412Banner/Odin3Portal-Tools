@@ -11,5 +11,6 @@ Step-by-step directions: [README-FIRST.txt](README-FIRST.txt) (also inside the r
 | `run-3-flash-init-boot.sh` | writes the newest `Download/magisk_patched-*.img` to init_boot of the active slot, after checks (stock backup matches, partition still stock, valid boot image, size); reads back and compares; writes stock back on a mismatch |
 | `run-4-restore-init-boot.sh` | writes the stock init_boot backup back (undo, or before an AYN update) |
 | `run-5-root-check.sh` | reports whether Magisk root is active |
+| `run-6-allow-app.sh` | allows the O3P Tools app (`com.O3PTools`) in Magisk, then runs the root check. Magisk 31.1 has no root pop-up, so apps are otherwise allowed by hand in Magisk > Superuser |
 
 AYN's runner sends each line of the picked file to its root service on its own and cuts lines at 256 characters, so each `run-*.sh` is one short line that starts the full script in `RetroidRoot/tools/`. The same scripts work on Retroid handhelds, which use the same service (the folder name comes from there).

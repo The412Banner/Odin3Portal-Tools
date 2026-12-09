@@ -18,7 +18,7 @@ import kotlin.coroutines.resume
 
 /** Installs an APK through Android's own installer (the user confirms on the system screen). */
 object Installer {
-    private const val ACTION = "com.the412banner.odin3tools.INSTALL_STATUS"
+    private const val ACTION = "com.O3PTools.INSTALL_STATUS"
 
     fun canInstall(ctx: Context) = ctx.packageManager.canRequestPackageInstalls()
 

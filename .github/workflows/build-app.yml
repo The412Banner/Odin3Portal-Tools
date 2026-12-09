@@ -53,7 +53,7 @@ jobs:
         run: |
           SHA=$(git rev-parse --short=8 HEAD)
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/Odin3PortalTools-$SHA.apk"
+          cp app/build/outputs/apk/release/app-release.apk "out/O3PTools-$SHA.apk"
           cd out
           sha256sum *.apk | tee SHA256SUMS
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -64,5 +64,5 @@ jobs:
           grep -q "assets/tools/root/RetroidRoot/tools/3-flash-init-boot.sh" assets.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Odin3PortalTools-app
+          name: O3PTools-app
           path: out/

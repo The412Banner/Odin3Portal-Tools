@@ -317,20 +317,23 @@ private fun StepActions(vm: AppViewModel, s: DeviceStatus, step: RootStep, state
         }
         5 -> {
             if (state != StepState.DONE) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BusyButton("Check root", Icons.Rounded.Shield, { vm.grantRoot() }, busy = busy == "grant", enabled = idle, style = "tonal")
+                BusyButton("Check again", Icons.Rounded.Shield, { vm.refresh() }, enabled = idle, style = "tonal")
             }
         }
         else -> {
             MonoText("${if (s.rooted) "su" else "Settings"} → ${step.launcher} · result: Download/${step.result}", Modifier.padding(top = 6.dp))
             if (step.n == 4) s.kit.flashResult?.let { MonoText(it, Modifier.padding(top = 4.dp), color = if (it.startsWith("RESULT: OK")) x.ok else x.err) }
+            if (step.n == 6) s.kit.allowResult?.let { MonoText(it, Modifier.padding(top = 4.dp), color = if (it.startsWith("RESULT: OK")) x.ok else x.err) }
             val canRun = idle && (s.rooted || s.fileAccess)
             val show = state == StepState.ACTIVE || state == StepState.FAILED || (state == StepState.DONE && !step.risky)
-            if (show) Row(Modifier.padding(top = 10.dp)) {
+            if (show) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BusyButton(
                     if (state == StepState.DONE) "Run again" else if (s.rooted) "Run" else "Run via Settings",
                     Icons.Rounded.PlayArrow, { ask(step) }, busy = busy == "step${step.n}", enabled = canRun,
                     style = if (state == StepState.DONE) "tonal" else "filled", danger = step.risky,
                 )
+                if (step.n == 6 && !s.rooted && s.magiskNoPrompt && s.magiskApp != null)
+                    BusyButton("Open Magisk", Icons.Rounded.OpenInNew, { vm.openMagiskSuperuser() }, enabled = idle, style = "tonal")
             }
         }
     }

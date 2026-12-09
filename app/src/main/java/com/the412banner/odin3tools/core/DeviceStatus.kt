@@ -15,6 +15,8 @@ data class DeviceStatus(
     val firmware: String = Build.DISPLAY,
     val kernel: String = System.getProperty("os.version") ?: "",
     val rooted: Boolean = false,
+    val magiskActive: Boolean = false,
+    val magiskAppCode: Long? = null,
     val magiskVersion: String? = null,
     val magiskApp: String? = null,
     val slot: String = "",
@@ -33,6 +35,8 @@ data class DeviceStatus(
     val isOdinPortal get() = model.equals("Odin3 Portal", ignoreCase = true)
     val firmwareTested get() = firmware == Tools.FIRMWARE_TESTED || firmware.startsWith(Tools.FIRMWARE_TESTED + "_")
     val slotLetter get() = slot.removePrefix("_").ifBlank { "?" }
+    /** Magisk runs but gives no pop-up (31.1+, or its app was removed): the app must be allowed ahead of time. */
+    val magiskNoPrompt get() = magiskActive && (magiskAppCode == null || magiskAppCode >= Magisk.NO_PROMPT_CODE)
 }
 
 /** What the root kit left in Download/RetroidRoot (null = could not read). */
@@ -44,6 +48,7 @@ data class KitFiles(
     val flashResult: String? = null,
     val rootCheckMagisk: Boolean = false,
     val restoreResult: String? = null,
+    val allowResult: String? = null,
 )
 
 object StatusLoader {
@@ -61,6 +66,8 @@ object StatusLoader {
 
         DeviceStatus(
             rooted = root,
+            magiskActive = root || Magisk.active(),
+            magiskAppCode = Magisk.versionCode(ctx),
             magiskVersion = magisk,
             magiskApp = magiskApp,
             slot = props["ro.boot.slot_suffix"].orEmpty(),
@@ -112,6 +119,7 @@ object StatusLoader {
         val flash = Storage.readText("RetroidRoot/flash-result.txt")
         val check = Storage.readText("RetroidRoot/root-check.txt")
         val restore = Storage.readText("RetroidRoot/restore-result.txt")
+        val allow = Storage.readText("RetroidRoot/allow-app.txt")
         return KitFiles(
             readable = true,
             deviceInfo = info?.contains("===== DONE") == true,
@@ -120,6 +128,7 @@ object StatusLoader {
             flashResult = flash?.lines()?.lastOrNull { it.startsWith("RESULT:") || it.startsWith("STOPPED:") },
             rootCheckMagisk = check?.contains(":MAGISK") == true,
             restoreResult = restore?.lines()?.lastOrNull { it.startsWith("RESULT:") || it.startsWith("STOPPED:") },
+            allowResult = allow?.lines()?.lastOrNull { it.startsWith("RESULT:") },
         )
     }
 }

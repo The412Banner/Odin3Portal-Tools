@@ -24,6 +24,8 @@ BEFORE YOU START: battery above 50 %, important data backed up.
    Read Download/RetroidRoot/flash-result.txt : it must say RESULT: OK. If not, do NOT restart.
 6. Restart. Open Magisk (it may ask for "additional setup" and one more restart).
 7. Optional check: Run script as Root > Download/run-5-root-check.sh -> Download/RetroidRoot/root-check.txt
+8. Using the O3P Tools app: Run script as Root > Download/run-6-allow-app.sh allows the app in Magisk
+   (Magisk 31.1 has no root pop-up) and runs the same check -> Download/RetroidRoot/allow-app.txt
 
 UNDO / BEFORE AN AYN SYSTEM UPDATE: Run script as Root > Download/run-4-restore-init-boot.sh, restart.
 After an update, start again from step 1 (make a NEW backup; never flash an old patched file).

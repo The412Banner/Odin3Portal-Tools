@@ -9,7 +9,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 object Net {
-    private const val UA = "Odin3PortalTools"
+    private const val UA = "O3PTools"
 
     suspend fun getText(url: String): String? = withContext(Dispatchers.IO) {
         runCatching {

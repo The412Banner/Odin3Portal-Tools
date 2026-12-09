@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Odin3PortalTools"
+rootProject.name = "O3PTools"
 include(":app")

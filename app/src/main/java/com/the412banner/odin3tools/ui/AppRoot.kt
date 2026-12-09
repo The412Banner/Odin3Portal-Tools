@@ -99,7 +99,7 @@ import com.the412banner.odin3tools.ui.theme.LocalExtra
 import kotlinx.coroutines.launch
 
 enum class Screen(val label: String, val icon: ImageVector, val title: String, val sub: String) {
-    HOME("Home", Icons.Rounded.Home, "Odin 3 Portal Tools", "Status and quick actions"),
+    HOME("Home", Icons.Rounded.Home, "O3P Tools", "Status and quick actions"),
     ROOT("Root", Icons.Rounded.Shield, "Root kit", "Magisk without a PC"),
     NPU("NPU", Icons.Rounded.Memory, "NPU", "Hexagon V79 (CDSP)"),
     TESTS("Tests", Icons.Rounded.Science, "Tests", "NPU and device checks"),
@@ -234,7 +234,7 @@ private fun AppRail(current: Screen, go: (Screen) -> Unit, s: DeviceStatus) {
         containerColor = x.surf1,
         header = {
             androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(com.the412banner.odin3tools.R.drawable.app_logo), "Odin 3 Portal Tools",
+                androidx.compose.ui.res.painterResource(com.the412banner.odin3tools.R.drawable.app_logo), "O3P Tools",
                 Modifier.padding(top = 8.dp, bottom = 10.dp).size(48.dp).clip(RoundedCornerShape(12.dp)),
             )
         },

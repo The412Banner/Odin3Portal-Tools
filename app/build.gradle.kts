@@ -37,7 +37,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.the412banner.odin3tools"
+        applicationId = "com.O3PTools"
         minSdk = 30
         targetSdk = 34
         versionCode = 1

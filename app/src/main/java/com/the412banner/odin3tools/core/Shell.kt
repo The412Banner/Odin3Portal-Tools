@@ -3,7 +3,6 @@ package com.the412banner.odin3tools.core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class ShellResult(val code: Int, val out: String) {
@@ -16,22 +15,18 @@ data class ShellResult(val code: Int, val out: String) {
  * The first `su` call makes Magisk ask the user to grant root to this app.
  */
 object Shell {
-    /** Magisk 31.1 on the Odin 3 Portal has su only in /debug_ramdisk, not on PATH. */
-    private val SU_PATHS = listOf("/system/bin/su", "/system/xbin/su", "/debug_ramdisk/su", "/sbin/su")
-    val suBin: String by lazy { SU_PATHS.firstOrNull { runCatching { File(it).exists() }.getOrDefault(false) } ?: "su" }
-
     @Volatile
     var rooted: Boolean = false
         private set
 
     suspend fun checkRoot(timeoutMs: Long = 20_000): Boolean = withContext(Dispatchers.IO) {
-        val r = exec(listOf(suBin, "-c", "id -u"), timeoutMs)
+        val r = exec(listOf("su", "-c", "id -u"), timeoutMs)
         rooted = r.ok && r.out.trim().lines().lastOrNull()?.trim() == "0"
         rooted
     }
 
     suspend fun su(cmd: String, timeoutMs: Long = 30_000): ShellResult =
-        withContext(Dispatchers.IO) { exec(listOf(suBin, "-c", cmd), timeoutMs) }
+        withContext(Dispatchers.IO) { exec(listOf("su", "-c", cmd), timeoutMs) }
 
     suspend fun sh(cmd: String, timeoutMs: Long = 15_000): ShellResult =
         withContext(Dispatchers.IO) { exec(listOf("sh", "-c", cmd), timeoutMs) }
@@ -66,7 +61,7 @@ object Shell {
      * Cancelling the calling coroutine stops the process.
      */
     suspend fun stream(cmd: String, root: Boolean, onLine: (String) -> Unit): Int = withContext(Dispatchers.IO) {
-        val argv = if (root) listOf(suBin, "-c", cmd) else listOf("sh", "-c", cmd)
+        val argv = if (root) listOf("su", "-c", cmd) else listOf("sh", "-c", cmd)
         val p = try {
             ProcessBuilder(argv).redirectErrorStream(true).start()
         } catch (e: Exception) {

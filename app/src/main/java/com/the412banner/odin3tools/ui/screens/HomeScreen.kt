@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.VideogameAsset
 import androidx.compose.material.icons.rounded.ViewStream
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -102,20 +103,35 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
         if (s.loaded && !s.kernelOk) Banner(Tone.ERR, Icons.Rounded.Warning, "Kernel not supported",
             "Kernel ${s.kernel} is not the tested ${Tools.KERNEL_OK}. The NPU tool is locked and the start-at-boot module skips loading.")
         if (s.loaded && !s.rooted) {
-            if (s.magiskApp != null) Banner(Tone.INFO, Icons.Rounded.Shield, "Magisk app found",
-                "If the device is already rooted, allow root for this app in Magisk. Otherwise continue with the root kit.") {
-                FilledTonalButton({ vm.grantRoot() }) { Text("Check root") }
-                FilledTonalButton({ go(Screen.ROOT) }) { Text("Root kit") }
-            } else Banner(Tone.INFO, Icons.Rounded.Info, "Not rooted",
-                "The root kit works without a PC: it uses AYN's Run script as Root. Start with step 1.") {
-                FilledTonalButton({ go(Screen.ROOT) }) { Text("Open root kit") }
+            when {
+                s.magiskNoPrompt && s.magiskApp != null -> Banner(Tone.INFO, Icons.Rounded.Shield, "Allow O3P Tools in Magisk",
+                    "Magisk ${s.magiskApp} has no root pop-up. In Magisk tap + and pick O3P Tools. Or let root kit step 6 do it through Settings.") {
+                    Button({ vm.openMagiskSuperuser() }) { Text("Open Magisk") }
+                    FilledTonalButton({ go(Screen.ROOT) }) { Text("Step 6") }
+                }
+                s.magiskNoPrompt -> Banner(Tone.INFO, Icons.Rounded.Shield, "Allow O3P Tools in Magisk",
+                    "Magisk runs without its app. Root kit step 6 allows O3P Tools through Settings.") {
+                    FilledTonalButton({ go(Screen.ROOT) }) { Text("Step 6") }
+                }
+                s.magiskActive -> Banner(Tone.INFO, Icons.Rounded.Shield, "Magisk is running",
+                    "Tap Check root, then allow O3P Tools on the Magisk pop-up.") {
+                    FilledTonalButton({ vm.grantRoot() }) { Text("Check root") }
+                }
+                s.magiskApp != null -> Banner(Tone.INFO, Icons.Rounded.Shield, "Magisk app found",
+                    "Magisk is not running yet. Continue with the root kit.") {
+                    FilledTonalButton({ go(Screen.ROOT) }) { Text("Root kit") }
+                }
+                else -> Banner(Tone.INFO, Icons.Rounded.Info, "Not rooted",
+                    "The root kit works without a PC: it uses AYN's Run script as Root. Start with step 1.") {
+                    FilledTonalButton({ go(Screen.ROOT) }) { Text("Open root kit") }
+                }
             }
         }
 
         SectionTitle("Status")
         val tiles = listOf(
             TileData(Icons.Rounded.Shield, "Root", if (s.rooted) "Magisk ${s.magiskVersion ?: ""}" else "Not rooted",
-                if (s.rooted) "su granted to this app" else if (s.magiskApp != null) "Magisk app ${s.magiskApp}" else "root kit available",
+                if (s.rooted) "su granted to this app" else if (s.magiskNoPrompt) "allow O3P Tools in Magisk" else if (s.magiskActive) "tap Check root" else if (s.magiskApp != null) "Magisk app ${s.magiskApp}" else "root kit available",
                 if (s.rooted) Tone.OK else Tone.WARN),
             TileData(Icons.Rounded.Memory, "NPU", when (s.npu) { NpuState.RUNNING -> "Running"; NpuState.OFF -> "Off"; NpuState.ABSENT -> "Not found"; NpuState.UNKNOWN -> "Unknown" },
                 if (s.npu == NpuState.UNKNOWN && !s.rooted) "needs root to read" else Tools.CDSP_NAME.substringAfter('.'),
