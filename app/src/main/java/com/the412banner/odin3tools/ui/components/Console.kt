@@ -149,20 +149,8 @@ fun Console(
                     items(shown, key = { it.id }) { l -> ConsoleRow(l, query, wrap, showTag) }
                 }
                 if (shown.isEmpty()) Text(emptyText, color = x.consoleDim, fontSize = 12.5.sp, modifier = Modifier.align(Alignment.Center).padding(16.dp))
-                AnimatedVisibility(
-                    !follow && shown.isNotEmpty(), modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                    enter = slideInVertically { it * 2 } + fadeIn(), exit = slideOutVertically { it * 2 } + fadeOut(),
-                ) {
-                    Surface(
-                        onClick = { scope.launch { state.animateScrollToItem(maxOf(0, shown.size - 1)); follow = true } },
-                        shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp,
-                    ) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.ArrowDownward, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Latest", color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                JumpButton(!follow && shown.isNotEmpty(), Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
+                    scope.launch { state.animateScrollToItem(maxOf(0, shown.size - 1)); follow = true }
                 }
             }
         }
@@ -204,4 +192,22 @@ private fun ConsoleRow(l: Line, query: String, wrap: Boolean, showTag: Boolean) 
         text, fontFamily = Mono, fontSize = 11.5.sp, lineHeight = 17.sp,
         softWrap = wrap, maxLines = if (wrap) Int.MAX_VALUE else 1, overflow = if (wrap) TextOverflow.Clip else TextOverflow.Ellipsis,
     )
+}
+
+/** "Latest" button; its own function so AnimatedVisibility is not called inside a layout scope. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JumpButton(visible: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    AnimatedVisibility(
+        visible, modifier = modifier,
+        enter = slideInVertically { it * 2 } + fadeIn(), exit = slideOutVertically { it * 2 } + fadeOut(),
+    ) {
+        Surface(onClick = onClick, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.ArrowDownward, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
+                Spacer(Modifier.width(6.dp))
+                Text("Latest", color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
 }
