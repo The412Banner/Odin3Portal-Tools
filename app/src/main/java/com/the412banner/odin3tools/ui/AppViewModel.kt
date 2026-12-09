@@ -1,0 +1,713 @@
+package com.the412banner.odin3tools.ui
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.the412banner.odin3tools.BuildConfig
+import com.the412banner.odin3tools.core.DeviceStatus
+import com.the412banner.odin3tools.core.Installer
+import com.the412banner.odin3tools.core.Kind
+import com.the412banner.odin3tools.core.LineBuffer
+import com.the412banner.odin3tools.core.Magisk
+import com.the412banner.odin3tools.core.ModuleState
+import com.the412banner.odin3tools.core.Net
+import com.the412banner.odin3tools.core.NpuState
+import com.the412banner.odin3tools.core.Prefs
+import com.the412banner.odin3tools.core.Shell
+import com.the412banner.odin3tools.core.StatusLoader
+import com.the412banner.odin3tools.core.Storage
+import com.the412banner.odin3tools.core.TestOptions
+import com.the412banner.odin3tools.core.TestRun
+import com.the412banner.odin3tools.core.Tools
+import com.the412banner.odin3tools.core.Updater
+import com.the412banner.odin3tools.core.classify
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+const val DISCLAIMER_VERSION = 1
+
+sealed class UiEvent {
+    data class Snack(val message: String) : UiEvent()
+    data class Open(val intent: Intent) : UiEvent()
+}
+
+/** A script the user has to pick in AYN's Settings > Advanced > Run script as Root. */
+data class Handoff(val file: String, val title: String)
+
+data class RootStep(
+    val n: Int,
+    val title: String,
+    val desc: String,
+    val base: String? = null,      // RetroidRoot/tools/<base>.sh, launcher run-<base>.sh
+    val result: String? = null,    // result file relative to Download
+    val marker: String? = null,    // line that marks the end of the result
+    val risky: Boolean = false,
+) {
+    val launcher get() = base?.let { "run-$it.sh" }
+}
+
+val ROOT_STEPS = listOf(
+    RootStep(1, "Device info", "Reads the device and checks the runner. Changes nothing.",
+        "1-device-info", "RetroidRoot/device-info.txt", "===== DONE"),
+    RootStep(2, "Back up boot partitions", "Copies the boot partitions of both slots to Download/RetroidRoot/boot-backup with checksums. Keep a copy off the device.",
+        "2-backup-boot", "RetroidRoot/boot-backup/info.txt", "DONE "),
+    RootStep(3, "Install Magisk and patch init_boot", "Install the official Magisk app, then in Magisk: Install > Select and Patch a File > pick the init_boot backup of the active slot. Magisk saves Download/magisk_patched-*.img."),
+    RootStep(4, "Flash patched init_boot", "Checks the backup, the patched image and the partition, then writes init_boot of the active slot only and reads it back. Does not restart.",
+        "3-flash-init-boot", "RetroidRoot/flash-result.txt", "===== END", risky = true),
+    RootStep(5, "Restart", "Restart the device, then open the Magisk app once and allow root for this app when asked."),
+    RootStep(6, "Root check", "Checks Magisk, the slot and the boot state after the restart. Changes nothing.",
+        "5-root-check", "RetroidRoot/root-check.txt", "===== END"),
+)
+val RESTORE_STEP = RootStep(0, "Restore stock init_boot", "Writes your backup of init_boot back to the active slot and checks it. Root is gone after a restart.",
+    "4-restore-init-boot", "RetroidRoot/restore-result.txt", "===== END", risky = true)
+
+enum class StepState { TODO, ACTIVE, DONE, FAILED }
+
+enum class LogSource(val label: String, val needsRoot: Boolean) {
+    KERNEL("Kernel", true), LOGCAT("Logcat", true), MODULE("NPU module", true), ROOTKIT("Root kit", false), APP("App", false)
+}
+
+enum class TState { IDLE, RUNNING, PASS, FAIL, SKIP }
+
+data class TestRow(
+    val id: String, val title: String, val desc: String, val needsRoot: Boolean, val needsNpu: Boolean,
+    val selected: Boolean = true, val state: TState = TState.IDLE, val ms: Long? = null,
+)
+
+val TEST_DEFS = listOf(
+    TestRow("dev", "Device and kernel", "Chip CQ8725S and the tested kernel", false, false),
+    TestRow("state", "NPU state", "remoteproc ${Tools.CDSP_NAME} is running", true, true),
+    TestRow("node", "FastRPC device", "/dev/fastrpc-cdsp exists", true, true),
+    TestRow("svc", "cdsprpcd service", "vendor.cdsprpcd is running", true, true),
+    TestRow("ping", "NPU ping", "Opens a stock NPU code module (npu_ping)", true, true),
+    TestRow("caps", "DSP capabilities", "Hexagon version, HVX, VTCM (npu_check)", true, true),
+    TestRow("unsigned", "Unsigned process", "The process type apps use (npu_check_unsigned)", true, true),
+    TestRow("kmsg", "Kernel log scan", "No CDSP crash or error since boot", true, false),
+)
+
+data class NpuDetails(val values: Map<String, Long>, val signedOpen: Int?, val unsignedEnable: Int?)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx get() = getApplication<Application>()
+    val prefs = Prefs(app)
+
+    val status = MutableStateFlow(DeviceStatus())
+    val refreshing = MutableStateFlow(false)
+    val busy = MutableStateFlow<String?>(null)
+    val handoff = MutableStateFlow<Handoff?>(null)
+    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 16)
+    val events = _events.asSharedFlow()
+
+    val rootConsole = LineBuffer(3000)
+    val npuConsole = LineBuffer(3000)
+    val testConsole = LineBuffer(4000)
+    val logBuffers = LogSource.values().associateWith { LineBuffer(if (it == LogSource.APP) 2000 else 6000) }
+    private val appLog get() = logBuffers.getValue(LogSource.APP)
+
+    val disclaimerOk = MutableStateFlow(prefs.disclaimerAccepted >= DISCLAIMER_VERSION)
+    val theme = MutableStateFlow(prefs.theme)
+    val checkUpdates = MutableStateFlow(prefs.checkUpdates)
+    val update = MutableStateFlow<Updater.Check?>(null)
+    val updateProgress = MutableStateFlow<Float?>(null)
+
+    val magiskRelease = MutableStateFlow<Magisk.Release?>(null)
+    val magiskProgress = MutableStateFlow<Float?>(null)
+    val magiskFile = MutableStateFlow<File?>(null)
+
+    val npuDetails = MutableStateFlow<NpuDetails?>(null)
+
+    /** Read-only root checks (tests, NPU details) are confirmed once per app start. */
+    val diagnosticsAcked = MutableStateFlow(false)
+    fun ackDiagnostics() { diagnosticsAcked.value = true }
+
+    val tests = MutableStateFlow(TEST_DEFS)
+    val testOptions = MutableStateFlow(prefs.testOptions)
+    val history = MutableStateFlow(prefs.history)
+    val testProgress = MutableStateFlow(0f)
+    val lastReport = MutableStateFlow<String?>(null)
+
+    val logSource = MutableStateFlow(LogSource.APP)
+    private var logJob: Job? = null
+    private var actionJob: Job? = null
+
+    init {
+        viewModelScope.launch(Dispatchers.Main) {
+            while (isActive) {
+                rootConsole.flush(); npuConsole.flush(); testConsole.flush()
+                logBuffers.values.forEach { it.flush() }
+                delay(120)
+            }
+        }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { Tools.extract(ctx) }.onFailure { appLog.add("tool files: ${it.message}", Kind.ERROR, 'E', "app") } }
+            appLog.add("app ${BuildConfig.VERSION_NAME} start, tools rootkit ${BuildConfig.ROOTKIT_VERSION} / npu ${BuildConfig.NPU_VERSION}", tag = "app")
+            refresh()
+            if (checkUpdates.value) checkUpdate(manual = false)
+        }
+    }
+
+    private fun snack(msg: String) { _events.tryEmit(UiEvent.Snack(msg)) }
+    private fun launchIntent(intent: Intent) { _events.tryEmit(UiEvent.Open(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) }
+    private fun log(msg: String, kind: Kind = Kind.NORMAL) =
+        appLog.add(msg, kind, if (kind == Kind.ERROR) 'E' else if (kind == Kind.WARN) 'W' else 'I', "app")
+
+    fun acceptDisclaimer() { prefs.disclaimerAccepted = DISCLAIMER_VERSION; disclaimerOk.value = true; log("disclaimer accepted") }
+    fun setTheme(t: String) { prefs.theme = t; theme.value = t }
+    fun setCheckUpdates(v: Boolean) { prefs.checkUpdates = v; checkUpdates.value = v }
+
+    fun refresh() {
+        if (refreshing.value) return
+        viewModelScope.launch {
+            refreshing.value = true
+            val s = runCatching { StatusLoader.load(ctx) }.getOrElse { status.value.copy(loaded = true) }
+            status.value = s
+            refreshing.value = false
+            log("status: root=${if (s.rooted) "Magisk ${s.magiskVersion}" else "no"}, npu=${s.npu.name.lowercase()}, module=${s.module.name.lowercase()}, file access=${s.fileAccess}")
+        }
+    }
+
+    /** Runs one long action at a time; [id] tells the UI which button is busy. */
+    private fun action(id: String, block: suspend CoroutineScope.() -> Unit) {
+        if (busy.value != null) { snack("Wait until the running task is finished"); return }
+        busy.value = id
+        actionJob = viewModelScope.launch {
+            try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                log("$id failed: ${e.message}", Kind.ERROR); snack("Failed: ${e.message}")
+            } finally {
+                busy.value = null
+                handoff.value = null
+                refresh()
+            }
+        }
+    }
+
+    fun cancelAction() { actionJob?.cancel(); busy.value = null; handoff.value = null }
+
+    // ---------------------------------------------------------------- root kit
+
+    fun stepStates(s: DeviceStatus): Map<Int, StepState> {
+        val k = s.kit
+        val rooted = s.rooted || k.rootCheckMagisk
+        val done = mapOf(
+            1 to (k.deviceInfo || rooted),
+            2 to (k.backup || rooted),
+            3 to (k.patched != null || rooted),
+            4 to (k.flashResult?.startsWith("RESULT: OK") == true || rooted),
+            5 to rooted,
+            6 to rooted,
+        )
+        var activeSet = false
+        return (1..6).associateWith { n ->
+            when {
+                done[n] == true -> StepState.DONE
+                n == 4 && k.flashResult != null && !k.flashResult.startsWith("RESULT: OK") && !activeSet -> { activeSet = true; StepState.FAILED }
+                !activeSet -> { activeSet = true; StepState.ACTIVE }
+                else -> StepState.TODO
+            }
+        }
+    }
+
+    private fun rootKitFiles(): List<Pair<File, String>> {
+        val d = Tools.rootKitDir
+        val out = mutableListOf<Pair<File, String>>()
+        d.listFiles { f -> f.name.startsWith("run-") }?.forEach { out += it to it.name }
+        File(d, "RetroidRoot/tools").listFiles()?.forEach { out += it to "RetroidRoot/tools/${it.name}" }
+        return out
+    }
+
+    fun runRootStep(step: RootStep) = action("step${step.n}") {
+        val base = step.base ?: return@action
+        runScript(
+            console = rootConsole,
+            files = rootKitFiles(),
+            launcher = step.launcher!!,
+            title = step.title,
+            rootCmd = "sh ${Storage.path("RetroidRoot/tools/$base.sh")}",
+            result = step.result!!,
+            isEnd = { it.startsWith(step.marker!!) },
+            errorFile = "RetroidRoot-launcher-error.txt",
+        )
+    }
+
+    /**
+     * Copies the files to Download, then runs the script: as root directly, or by handing the user to
+     * AYN's Run script as Root. Either way the result file is followed and shown line by line.
+     */
+    private suspend fun runScript(
+        console: LineBuffer, files: List<Pair<File, String>>, launcher: String, title: String,
+        rootCmd: String?, result: String, isEnd: (String) -> Boolean, errorFile: String, settleMs: Long = 0,
+    ) {
+        if (!Storage.canUse()) { snack("Allow file access first"); return }
+        console.add("copying ${files.size} files to Download", Kind.DIM)
+        Storage.copyIn(ctx, files).onFailure { console.add("ERROR: ${it.message}", Kind.ERROR); return }
+        val before = Storage.readText(result)?.lines()?.dropLastWhile { it.isEmpty() } ?: emptyList()
+        val errBefore = Storage.stat(errorFile).mtime
+        val tail = Tail(result, before, isEnd)
+        log("run $title (${if (rootCmd != null && Shell.rooted) "root" else "Settings"})")
+        if (rootCmd != null && Shell.rooted) {
+            console.add("$ su -c $rootCmd", Kind.CMD)
+            console.live.value = true
+            val code = Shell.stream(rootCmd, true) { console.add(it, classify(it)) }
+            tail.poll().forEach { console.add(it, classify(it)) }
+            console.live.value = false
+            console.add("exit code $code", if (code == 0) Kind.DIM else Kind.ERROR)
+            log("$title exit $code")
+            return
+        }
+        console.add("waiting for Download/$result", Kind.DIM)
+        handoff.value = Handoff(launcher, title)
+        console.live.value = true
+        val deadline = System.currentTimeMillis() + 20 * 60_000
+        try {
+            while (System.currentTimeMillis() < deadline) {
+                tail.poll().forEach { console.add(it, classify(it)) }
+                if (tail.finished) break
+                val err = Storage.stat(errorFile)
+                if (err.exists && err.mtime > errBefore) {
+                    console.add("launcher error: " + (Storage.readText(errorFile)?.trim() ?: ""), Kind.ERROR)
+                    break
+                }
+                delay(700)
+            }
+            if (settleMs > 0) { delay(settleMs); tail.poll().forEach { console.add(it, classify(it)) } }
+            if (!tail.finished) console.add("stopped waiting (no end marker yet)", Kind.WARN)
+        } finally {
+            console.live.value = false
+            handoff.value = null
+        }
+        log("$title result read")
+    }
+
+    fun openSettings() {
+        val i = Intent(Intent.ACTION_MAIN).setComponent(ComponentName("com.odin.settings", "com.ro.settings.activity.MainSettingsActivity"))
+        if (i.resolveActivity(ctx.packageManager) != null) launchIntent(i) else launchIntent(Intent(android.provider.Settings.ACTION_SETTINGS))
+    }
+
+    fun restart() = action("restart") {
+        log("restart requested")
+        Shell.su("svc power reboot || reboot")
+    }
+
+    fun requestFileAccess() = launchIntent(Storage.fileAccessIntent(ctx))
+
+    // ---------------------------------------------------------------- Magisk
+
+    fun loadMagiskRelease() {
+        if (magiskRelease.value != null) return
+        viewModelScope.launch { magiskRelease.value = Magisk.latest() }
+    }
+
+    fun downloadMagisk() = action("magisk") {
+        val rel = magiskRelease.value ?: Magisk.latest().also { magiskRelease.value = it }
+        if (rel == null) { snack("Could not reach GitHub"); return@action }
+        val out = Magisk.apkFile(ctx, rel)
+        rootConsole.add("downloading ${rel.name} from github.com/topjohnwu/Magisk", Kind.DIM)
+        magiskProgress.value = 0f
+        val r = Net.download(rel.url, out, rel.sha256) { magiskProgress.value = it }
+        magiskProgress.value = null
+        r.onSuccess {
+            magiskFile.value = it
+            rootConsole.add("downloaded ${rel.name}, ${it.length() / 1024} KiB" + if (rel.sha256 != null) ", sha256 matches GitHub" else "", Kind.OK)
+            log("magisk ${rel.version} downloaded")
+        }.onFailure {
+            rootConsole.add("download failed: ${it.message}", Kind.ERROR); snack("Download failed")
+        }
+    }
+
+    fun installMagisk() = action("magisk") {
+        val f = magiskFile.value ?: run { snack("Download Magisk first"); return@action }
+        if (!Installer.canInstall(ctx)) {
+            snack("Allow this app to install apps, then tap Install again")
+            launchIntent(Installer.allowInstallIntent(ctx)); return@action
+        }
+        rootConsole.add("installing ${f.name}", Kind.DIM)
+        when (val o = Installer.install(ctx, f)) {
+            is Installer.Outcome.Installed -> { rootConsole.add("Magisk app installed", Kind.OK); snack("Magisk installed") }
+            is Installer.Outcome.Failed -> { rootConsole.add("install failed: ${o.message}", Kind.ERROR); snack("Install failed") }
+        }
+    }
+
+    fun openMagisk() { Magisk.openIntent(ctx)?.let { launchIntent(it) } ?: snack("Magisk is not installed") }
+
+    fun findPatched() = action("find") {
+        val p = Storage.newest("magisk_patched-", ".img")
+        if (p != null) rootConsole.add("found Download/$p", Kind.OK) else rootConsole.add("no Download/magisk_patched-*.img yet", Kind.WARN)
+    }
+
+    fun grantRoot() = action("grant") {
+        val ok = Shell.checkRoot()
+        snack(if (ok) "Root granted" else "No root: open Magisk and allow this app")
+    }
+
+    // ---------------------------------------------------------------- NPU
+
+    fun npuOn() = action("npu-on") {
+        val s = status.value
+        if (!s.npuSupported) { npuConsole.add("STOP: chip ${s.soc} / kernel ${s.kernel} is not the tested one", Kind.ERROR); return@action }
+        if (!Tools.koOk()) { npuConsole.add("STOP: module file checksum is wrong", Kind.ERROR); return@action }
+        val cmd = "NPU_KO=${Shell.quote(Tools.ko.absolutePath)} NPU_LOG=/dev/stdout sh ${Shell.quote(Tools.npuOnScript.absolutePath)}"
+        npuConsole.add("$ su -c sh npu-on.sh", Kind.CMD)
+        npuConsole.live.value = true
+        val code = Shell.stream(cmd, true) { npuConsole.add(it, classify(it)) }
+        Shell.su("dmesg | grep -i -E 'remoteproc-cdsp|enable_cdsp' | grep -v 'avc:' | tail -n 4").lines.forEach { npuConsole.add("[kernel] $it", Kind.DIM) }
+        npuConsole.live.value = false
+        log("npu on: exit $code", if (code == 0) Kind.OK else Kind.ERROR)
+        snack(if (code == 0) "NPU is running" else "NPU did not start (see output)")
+    }
+
+    fun setModule(on: Boolean) = action("module") {
+        val d = "/data/adb/modules/${Tools.MODULE_ID}"
+        val st = status.value.module
+        npuConsole.live.value = true
+        if (on) {
+            if (st == ModuleState.REMOVING || st == ModuleState.DISABLED) {
+                npuConsole.add("$ su -c rm -f $d/remove $d/disable", Kind.CMD)
+                Shell.su("rm -f $d/remove $d/disable")
+                npuConsole.add("module ${Tools.MODULE_ID} switched on again", Kind.OK)
+            } else {
+                npuConsole.add("$ su -c magisk --install-module ${Tools.MODULE_ZIP}", Kind.CMD)
+                val code = Shell.stream("magisk --install-module ${Shell.quote(Tools.moduleZip.absolutePath)}", true) { npuConsole.add(it, classify(it)) }
+                npuConsole.add(if (code == 0) "installed: the NPU starts about 10 s after each boot" else "install failed (exit $code)", if (code == 0) Kind.OK else Kind.ERROR)
+            }
+        } else {
+            npuConsole.add("$ su -c touch $d/remove", Kind.CMD)
+            val r = Shell.su("touch $d/remove")
+            npuConsole.add(if (r.ok) "module ${Tools.MODULE_ID} is removed at the next restart" else "failed: ${r.out}", if (r.ok) Kind.OK else Kind.ERROR)
+        }
+        npuConsole.live.value = false
+        log("npu module ${if (on) "on" else "off"}")
+    }
+
+    fun readDetails() = action("details") {
+        if (!Tools.hasCheckTools()) { npuConsole.add("npu_check is not in this build", Kind.ERROR); return@action }
+        npuConsole.add("$ su -c npu_check", Kind.CMD)
+        val r = Shell.su("ADSP_LIBRARY_PATH=${Shell.quote(testOptions.value.libPath)} ${Shell.quote(Tools.npuCheck.absolutePath)}", 30_000)
+        r.lines.forEach { npuConsole.add(it, classify(it)) }
+        npuDetails.value = parseDetails(r.out)
+    }
+
+    private fun parseDetails(out: String): NpuDetails {
+        val values = mutableMapOf<String, Long>()
+        val re = Regex("""^\s+(\w+)\s+rc=(-?\d+) value=(\d+)""")
+        var signed: Int? = null
+        var unsigned: Int? = null
+        out.lines().forEach { l ->
+            re.find(l)?.let { m -> if (m.groupValues[2] == "0") values[m.groupValues[1]] = m.groupValues[3].toLong() }
+            Regex("""signed process: open=(-?\d+)""").find(l)?.let { signed = it.groupValues[1].toInt() }
+            Regex("""enable=(-?\d+)""").find(l)?.let { unsigned = it.groupValues[1].toInt() }
+        }
+        return NpuDetails(values, signed, unsigned)
+    }
+
+    private fun npuSettingsFiles(): List<Pair<File, String>> {
+        val s = Tools.npuSettingsDir
+        return listOf(
+            File(s, "run-npu-on.sh") to "run-npu-on.sh",
+            File(s, "run-npu-check.sh") to "run-npu-check.sh",
+            File(s, "npu-on.sh") to "OdinNPU/npu-on.sh",
+            Tools.ko to "OdinNPU/enable_cdsp_own.ko",
+            Tools.npuPing to "OdinNPU/npu_ping",
+        )
+    }
+
+    fun npuViaSettings() = action("npu-settings") {
+        runScript(npuConsole, npuSettingsFiles(), "run-npu-on.sh", "Turn on NPU", null,
+            "OdinNPU/npu-on-result.txt", { it.contains("NPU ON") || it.contains("NPU already ON") || it.contains("STOP:") },
+            "OdinNPU-launcher-error.txt")
+    }
+
+    fun npuCheckViaSettings() = action("npu-check") {
+        runScript(npuConsole, npuSettingsFiles(), "run-npu-check.sh", "NPU check", null,
+            "OdinNPU-check.txt", { it.startsWith("kernel log (cdsp):") }, "OdinNPU-launcher-error.txt", settleMs = 2_000)
+    }
+
+    // ---------------------------------------------------------------- tests
+
+    fun toggleTest(id: String) { tests.value = tests.value.map { if (it.id == id) it.copy(selected = !it.selected) else it } }
+    fun selectAllTests() { tests.value = tests.value.map { it.copy(selected = true) } }
+    fun setTestOptions(o: TestOptions) { testOptions.value = o; prefs.testOptions = o }
+
+    fun runTests() = action("tests") {
+        val o = testOptions.value
+        val rooted = Shell.rooted
+        val skipByProcess = when (o.process) { "signed" -> setOf("unsigned"); "unsigned" -> setOf("ping", "caps"); else -> emptySet() }
+        tests.value = tests.value.map { it.copy(state = TState.IDLE, ms = null) }
+        val list = tests.value.filter { it.selected && (rooted || !it.needsRoot) && it.id !in skipByProcess }
+        if (list.isEmpty()) { snack("No check selected"); return@action }
+        val c = testConsole
+        val t0 = System.currentTimeMillis()
+        val startIndex = c.lines.size
+        c.add("== ${list.size} checks · repeat ×${o.repeat} · ${o.process} · ADSP_LIBRARY_PATH=${o.libPath}", Kind.HEADER)
+        c.live.value = true
+        var passed = 0
+        var done = 0
+        for (row in list) {
+            if (o.stopOnFail && done > passed) { setTest(row.id, TState.SKIP, null); continue }
+            setTest(row.id, TState.RUNNING, null)
+            c.add("> ${row.title}", Kind.CMD)
+            val start = System.currentTimeMillis()
+            var ok = true
+            repeat(o.repeat) { i ->
+                val (pass, lines) = runOne(row.id, o)
+                if (o.repeat == 1 || !pass || i == 0) lines.forEach { c.add("  $it", if (pass) Kind.NORMAL else Kind.ERROR) }
+                if (!pass) ok = false
+            }
+            val ms = System.currentTimeMillis() - start
+            if (ok) passed++
+            done++
+            setTest(row.id, if (ok) TState.PASS else TState.FAIL, ms)
+            c.add("${if (ok) "PASS" else "FAIL"}  ${row.title}  $ms ms", if (ok) Kind.OK else Kind.ERROR)
+            testProgress.value = done.toFloat() / list.size
+        }
+        c.live.value = false
+        val total = System.currentTimeMillis() - t0
+        c.add("== $passed of $done passed in ${"%.2f".format(total / 1000f)} s", if (passed == done) Kind.OK else Kind.WARN)
+        val run = TestRun(System.currentTimeMillis(), passed, done, total)
+        history.value = (listOf(run) + history.value).take(10)
+        prefs.history = history.value
+        log("tests $passed/$done")
+        if (o.saveReport) {
+            withContext(Dispatchers.Main) { c.flush() }
+            val report = buildReport(c, startIndex)
+            val name = "OdinTools/test-report-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".txt"
+            val saved = saveText(name, report)
+            lastReport.value = report
+            snack("$passed/$done passed · " + (saved ?: "report not saved"))
+        } else snack("$passed of $done passed")
+    }
+
+    private fun setTest(id: String, st: TState, ms: Long?) { tests.value = tests.value.map { if (it.id == id) it.copy(state = st, ms = ms) else it } }
+
+    private fun buildReport(c: LineBuffer, from: Int): String {
+        val s = status.value
+        val head = "Odin 3 Portal Tools ${BuildConfig.VERSION_NAME} test report\n" +
+            "device: ${s.model} / ${s.soc} / ${s.firmware}\nkernel: ${s.kernel}\nroot: ${s.magiskVersion ?: "no"}\n\n"
+        return head + c.lines.drop(from).joinToString("\n") { "${it.time} ${it.text}" } + "\n"
+    }
+
+    private suspend fun runOne(id: String, o: TestOptions): Pair<Boolean, List<String>> {
+        val lib = "ADSP_LIBRARY_PATH=${Shell.quote(o.libPath)}"
+        return when (id) {
+            "dev" -> {
+                val s = status.value
+                (s.socOk && s.kernelOk) to listOf("model ${s.model} · chip ${s.soc} · kernel ${s.kernel}" + if (!s.kernelOk) " (tested: ${Tools.KERNEL_OK})" else "")
+            }
+            "state" -> {
+                val st = StatusLoader.npuState(true)
+                (st == NpuState.RUNNING) to listOf("${Tools.CDSP_NAME}: ${st.name.lowercase()}")
+            }
+            "node" -> {
+                val r = Shell.su("ls -l /dev/fastrpc-cdsp")
+                (r.ok && r.out.startsWith("c")) to r.lines
+            }
+            "svc" -> {
+                val v = Shell.su("getprop init.svc.vendor.cdsprpcd").out.trim()
+                (v == "running") to listOf("init.svc.vendor.cdsprpcd = ${v.ifBlank { "(not set)" }}")
+            }
+            "ping" -> {
+                val r = Shell.su("$lib ${Shell.quote(Tools.npuPing.absolutePath)}", 30_000)
+                (r.ok && r.out.contains("= 0 (0x0)")) to r.lines
+            }
+            "caps" -> {
+                if (!Tools.hasCheckTools()) return false to listOf("npu_check is not in this build")
+                val r = Shell.su("$lib ${Shell.quote(Tools.npuCheck.absolutePath)}", 30_000)
+                val d = parseDetails(r.out)
+                if (d.values.isNotEmpty()) npuDetails.value = d
+                (r.ok && d.values.containsKey("ARCH_VER")) to r.lines
+            }
+            "unsigned" -> {
+                if (!Tools.hasCheckTools()) return false to listOf("npu_check_unsigned is not in this build")
+                val r = Shell.su("$lib ${Shell.quote(Tools.npuCheckUnsigned.absolutePath)}", 30_000)
+                r.ok to r.lines
+            }
+            "kmsg" -> {
+                val r = Shell.su("dmesg | grep -i cdsp | grep -i -E 'crash|fatal|fail|error' | grep -v 'avc:' | tail -n 10")
+                val bad = r.lines
+                bad.isEmpty() to (if (bad.isEmpty()) listOf("no CDSP errors in the kernel log") else bad)
+            }
+            else -> false to listOf("unknown check")
+        }
+    }
+
+    // ---------------------------------------------------------------- logs
+
+    fun selectLog(src: LogSource) {
+        if (src.needsRoot && !Shell.rooted) { snack("${src.label} needs root"); return }
+        logSource.value = src
+        startLogs()
+    }
+
+    fun startLogs() {
+        logJob?.cancel()
+        val src = logSource.value
+        val buf = logBuffers.getValue(src)
+        logJob = viewModelScope.launch(Dispatchers.IO) {
+            buf.live.value = true
+            try {
+                when (src) {
+                    LogSource.KERNEL -> Shell.stream("dmesg -w", true) { l ->
+                        val lv = levelOf(l)
+                        buf.add(l.replace(Regex("""^\[\s*[\d.]+\]\s*"""), ""), kindOf(lv), lv, "kernel")
+                    }
+                    LogSource.LOGCAT -> {
+                        val re = Regex("""^\S+\s+(\d\d:\d\d:\d\d)\.\d+\s+\d+\s+\d+\s+([VDIWEF])\s+(.*?)\s*:\s(.*)$""")
+                        Shell.stream("logcat -v threadtime -T 400", true) { l ->
+                            val m = re.find(l)
+                            if (m != null) {
+                                val lv = m.groupValues[2][0]
+                                buf.add(m.groupValues[4], kindOf(lv), lv, m.groupValues[3], m.groupValues[1])
+                            } else if (l.isNotBlank() && !l.startsWith("-----")) buf.add(l, Kind.NORMAL, 'I', "")
+                        }
+                    }
+                    LogSource.MODULE -> pollFile("/data/adb/modules/${Tools.MODULE_ID}/npu.log", buf, root = true)
+                    LogSource.ROOTKIT -> pollKit(buf)
+                    LogSource.APP -> Unit
+                }
+            } finally {
+                buf.live.value = false
+            }
+        }
+    }
+
+    fun stopLogs() { logJob?.cancel(); logJob = null }
+
+    private fun levelOf(l: String): Char {
+        val t = l.lowercase()
+        return when {
+            Regex("error|fail|fatal|crash|panic").containsMatchIn(t) -> 'E'
+            t.contains("warn") -> 'W'
+            else -> 'I'
+        }
+    }
+
+    private fun kindOf(lv: Char) = when (lv) { 'E', 'F' -> Kind.ERROR; 'W' -> Kind.WARN; 'D', 'V' -> Kind.DIM; else -> Kind.NORMAL }
+
+    private suspend fun pollFile(path: String, buf: LineBuffer, root: Boolean) {
+        var seen = 0
+        while (true) {
+            val text = Shell.run("cat ${Shell.quote(path)} 2>/dev/null", root).out
+            val lines = text.lines().filter { it.isNotBlank() }
+            if (lines.size < seen) seen = 0
+            lines.drop(seen).forEach { buf.add(it, classify(it), levelOf(it), "npu.log") }
+            seen = lines.size
+            delay(2_000)
+        }
+    }
+
+    private suspend fun pollKit(buf: LineBuffer) {
+        val files = listOf("RetroidRoot/flash-result.txt", "RetroidRoot/restore-result.txt", "RetroidRoot/root-check.txt",
+            "RetroidRoot/boot-backup/info.txt", "RetroidRoot-launcher-error.txt", "OdinNPU/npu-on-result.txt", "OdinNPU-check.txt")
+        val seen = mutableMapOf<String, Pair<Long, Int>>()
+        while (true) {
+            if (!Storage.canUse()) { buf.add("allow file access (or root) to read the result files", Kind.WARN, 'W', "kit"); return }
+            for (f in files) {
+                val st = Storage.stat(f)
+                if (!st.exists) continue
+                val prev = seen[f]
+                if (prev != null && prev.first == st.mtime) continue
+                val lines = Storage.readText(f)?.lines()?.filter { it.isNotBlank() } ?: continue
+                val from = if (prev == null) maxOf(0, lines.size - 30) else if (lines.size >= prev.second) prev.second else 0
+                if (lines.size > from) {
+                    buf.add("── Download/$f", Kind.HEADER, 'I', "kit")
+                    lines.drop(from).forEach { buf.add(it, classify(it), levelOf(it), "kit") }
+                }
+                seen[f] = st.mtime to lines.size
+            }
+            delay(3_000)
+        }
+    }
+
+    // ---------------------------------------------------------------- sharing, saving, updates
+
+    /** Saves to Download/[rel] (file access or root), else to the app's own folder. Returns a readable place. */
+    suspend fun saveText(rel: String, text: String): String? {
+        if (Storage.canUse()) {
+            Storage.writeText(ctx, rel, text).onSuccess { return "saved Download/$rel" }
+        }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val f = File(ctx.getExternalFilesDir(null), rel.substringAfterLast('/'))
+                f.writeText(text); "saved ${f.absolutePath}"
+            }.getOrNull()
+        }
+    }
+
+    fun save(name: String, text: String) = viewModelScope.launch {
+        snack(saveText("OdinTools/$name", text) ?: "Could not save")
+    }
+
+    fun share(name: String, text: String) = viewModelScope.launch {
+        val uri: Uri = withContext(Dispatchers.IO) {
+            val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+            val f = File(dir, name)
+            f.writeText(text)
+            FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+        }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_SUBJECT, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        launchIntent(Intent.createChooser(send, "Share $name"))
+    }
+
+    fun openUrl(url: String) = launchIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+    fun checkUpdate(manual: Boolean) {
+        viewModelScope.launch {
+            val r = Updater.check(BuildConfig.VERSION_NAME)
+            update.value = r
+            if (manual && r is Updater.Check.Failed) snack("Could not reach GitHub")
+            if (r is Updater.Check.Newer) log("update available: ${r.release.version}")
+        }
+    }
+
+    fun installUpdate() = action("update") {
+        val r = (update.value as? Updater.Check.Newer)?.release ?: return@action
+        val url = r.apkUrl ?: return@action
+        if (!Installer.canInstall(ctx)) { launchIntent(Installer.allowInstallIntent(ctx)); snack("Allow installs, then tap again"); return@action }
+        updateProgress.value = 0f
+        val f = File(ctx.cacheDir, "update/${r.apkName ?: "app.apk"}")
+        val dl = Net.download(url, f, r.sha256) { updateProgress.value = it }
+        updateProgress.value = null
+        dl.onSuccess { apk ->
+            when (val o = Installer.install(ctx, apk)) {
+                is Installer.Outcome.Installed -> snack("Updated")
+                is Installer.Outcome.Failed -> snack("Update failed: ${o.message}")
+            }
+        }.onFailure { snack("Download failed: ${it.message}") }
+    }
+}
+
+/** Follows a result file: shows only lines that are new since the run started. */
+class Tail(private val rel: String, private val before: List<String>, private val isEnd: (String) -> Boolean) {
+    private var printed = 0
+    var finished = false
+        private set
+
+    suspend fun poll(): List<String> {
+        val now = Storage.readText(rel)?.lines()?.dropLastWhile { it.isEmpty() } ?: return emptyList()
+        val fresh = when {
+            now == before -> emptyList()
+            now.size >= before.size && now.subList(0, before.size) == before -> now.drop(before.size)
+            else -> now
+        }
+        val out = if (fresh.size > printed) fresh.subList(printed, fresh.size).toList() else emptyList()
+        printed = maxOf(printed, fresh.size)
+        if (fresh.any(isEnd)) finished = true
+        return out
+    }
+}

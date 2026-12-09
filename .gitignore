@@ -1,1 +1,10 @@
 out/
+# Android app build
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.kotlin/
+app/src/ci/

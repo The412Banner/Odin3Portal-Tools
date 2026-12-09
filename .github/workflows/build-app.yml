@@ -1,0 +1,68 @@
+name: Build app
+on:
+  push:
+    branches: [feat/app]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'root/**'
+      - 'npu/**'
+      - '.github/workflows/build-app.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # Caches the Gradle home (dependencies, wrapper, build cache, Kotlin/transform caches) and,
+      # with the encryption key, the configuration cache. Branch runs also write the cache.
+      - name: Set up Gradle (cached)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            wrapper
+      - name: Check the tested NPU files
+        run: cd npu && sha256sum -c TESTED.sha256
+      - name: Compile npu_check tools (NDK clang, aarch64)
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          mkdir -p app/src/ci/assets/tools/bin
+          for t in npu_check npu_check_unsigned; do
+            "$CC" -O2 -fPIE -pie -s -o "app/src/ci/assets/tools/bin/$t" "npu/tools/$t.c" -ldl
+          done
+          file app/src/ci/assets/tools/bin/*
+      - name: Build release APK (test key)
+        run: ./gradlew --build-cache --configuration-cache assembleRelease
+      - name: Name, check and list the APK
+        run: |
+          SHA=$(git rev-parse --short=8 HEAD)
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/Odin3PortalTools-$SHA.apk"
+          cd out
+          sha256sum *.apk | tee SHA256SUMS
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs -v *.apk | grep -E "Verified using|certificate SHA-256" | tee signature.txt
+          unzip -l *.apk | grep -E "assets/tools/" | tee assets.txt
+          grep -q "assets/tools/npu/odinnpu-magisk-v1.0.0.zip" assets.txt
+          grep -q "assets/tools/bin/npu_check_unsigned" assets.txt
+          grep -q "assets/tools/root/RetroidRoot/tools/3-flash-init-boot.sh" assets.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Odin3PortalTools-app
+          path: out/

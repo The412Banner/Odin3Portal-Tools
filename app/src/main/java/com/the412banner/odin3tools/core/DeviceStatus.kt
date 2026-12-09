@@ -1,0 +1,125 @@
+package com.the412banner.odin3tools.core
+
+import android.content.Context
+import android.os.Build
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+enum class NpuState { RUNNING, OFF, ABSENT, UNKNOWN }
+enum class ModuleState { NONE, ON, DISABLED, REMOVING, UNKNOWN }
+
+data class DeviceStatus(
+    val model: String = Build.MODEL,
+    val soc: String = Build.SOC_MODEL,
+    val firmware: String = Build.DISPLAY,
+    val kernel: String = System.getProperty("os.version") ?: "",
+    val rooted: Boolean = false,
+    val magiskVersion: String? = null,
+    val magiskApp: String? = null,
+    val slot: String = "",
+    val verifiedBoot: String = "",
+    val selinux: String = "",
+    val npu: NpuState = NpuState.UNKNOWN,
+    val module: ModuleState = ModuleState.UNKNOWN,
+    val moduleLog: String? = null,
+    val fileAccess: Boolean = false,
+    val kit: KitFiles = KitFiles(),
+    val loaded: Boolean = false,
+) {
+    val socOk get() = soc == Tools.SOC_OK
+    val kernelOk get() = kernel == Tools.KERNEL_OK
+    val npuSupported get() = socOk && kernelOk
+    val isOdinPortal get() = model.equals("Odin3 Portal", ignoreCase = true)
+    val firmwareTested get() = firmware == Tools.FIRMWARE_TESTED
+    val slotLetter get() = slot.removePrefix("_").ifBlank { "?" }
+}
+
+/** What the root kit left in Download/RetroidRoot (null = could not read). */
+data class KitFiles(
+    val readable: Boolean = false,
+    val deviceInfo: Boolean = false,
+    val backup: Boolean = false,
+    val patched: String? = null,
+    val flashResult: String? = null,
+    val rootCheckMagisk: Boolean = false,
+    val restoreResult: String? = null,
+)
+
+object StatusLoader {
+    suspend fun load(ctx: Context): DeviceStatus = withContext(Dispatchers.IO) {
+        val root = Shell.checkRoot()
+        val propScript = "for p in ro.boot.slot_suffix ro.boot.verifiedbootstate; do echo \"\$p=\$(getprop \$p)\"; done"
+        val propLines: List<String> =
+            if (root) Shell.su("$propScript; echo selinux=\$(getenforce)").lines else Shell.sh(propScript).lines
+        val props: Map<String, String> = propLines.associate { it.substringBefore('=') to it.substringAfter('=', "") }
+
+        val magisk = if (root) Shell.su("magisk -v 2>/dev/null").out.trim().substringBefore(':').ifBlank { null } else null
+        val magiskApp = runCatching {
+            ctx.packageManager.getPackageInfo(Magisk.PKG, 0).versionName
+        }.getOrNull()
+
+        DeviceStatus(
+            rooted = root,
+            magiskVersion = magisk,
+            magiskApp = magiskApp,
+            slot = props["ro.boot.slot_suffix"].orEmpty(),
+            verifiedBoot = props["ro.boot.verifiedbootstate"].orEmpty(),
+            selinux = props["selinux"].orEmpty(),
+            npu = npuState(root),
+            module = if (root) moduleState() else ModuleState.UNKNOWN,
+            moduleLog = if (root) Shell.su("tail -n 1 /data/adb/modules/${Tools.MODULE_ID}/npu.log 2>/dev/null").out.trim().ifBlank { null } else null,
+            fileAccess = Storage.hasFileAccess(),
+            kit = kitFiles(),
+            loaded = true,
+        )
+    }
+
+    suspend fun npuState(root: Boolean): NpuState {
+        val script = "for r in /sys/class/remoteproc/remoteproc*; do [ \"\$(cat \$r/name 2>/dev/null)\" = ${Tools.CDSP_NAME} ] && { cat \$r/state; exit 0; }; done; echo absent"
+        val out = if (root) Shell.su(script).out.trim() else directNpuState() ?: return NpuState.UNKNOWN
+        return when (out.lines().lastOrNull()?.trim()) {
+            "running" -> NpuState.RUNNING
+            "absent" -> NpuState.ABSENT
+            null, "" -> NpuState.UNKNOWN
+            else -> NpuState.OFF
+        }
+    }
+
+    private fun directNpuState(): String? = runCatching {
+        val dirs = File("/sys/class/remoteproc").listFiles() ?: return null
+        for (d in dirs) {
+            if (File(d, "name").readText().trim() == Tools.CDSP_NAME) return File(d, "state").readText().trim()
+        }
+        "absent"
+    }.getOrNull()
+
+    suspend fun moduleState(): ModuleState {
+        val d = "/data/adb/modules/${Tools.MODULE_ID}"
+        val out = Shell.su("if [ -d $d ]; then if [ -f $d/remove ]; then echo REMOVING; elif [ -f $d/disable ]; then echo DISABLED; else echo ON; fi; else echo NONE; fi").out.trim()
+        return when (out) {
+            "ON" -> ModuleState.ON
+            "DISABLED" -> ModuleState.DISABLED
+            "REMOVING" -> ModuleState.REMOVING
+            "NONE" -> ModuleState.NONE
+            else -> ModuleState.UNKNOWN
+        }
+    }
+
+    suspend fun kitFiles(): KitFiles {
+        if (!Storage.canUse()) return KitFiles(readable = false)
+        val info = Storage.readText("RetroidRoot/device-info.txt")
+        val flash = Storage.readText("RetroidRoot/flash-result.txt")
+        val check = Storage.readText("RetroidRoot/root-check.txt")
+        val restore = Storage.readText("RetroidRoot/restore-result.txt")
+        return KitFiles(
+            readable = true,
+            deviceInfo = info?.contains("===== DONE") == true,
+            backup = Storage.exists("RetroidRoot/boot-backup/SHA256SUMS"),
+            patched = Storage.newest("magisk_patched-", ".img"),
+            flashResult = flash?.lines()?.lastOrNull { it.startsWith("RESULT:") || it.startsWith("STOPPED:") },
+            rootCheckMagisk = check?.contains(":MAGISK") == true,
+            restoreResult = restore?.lines()?.lastOrNull { it.startsWith("RESULT:") || it.startsWith("STOPPED:") },
+        )
+    }
+}
