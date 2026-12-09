@@ -23,6 +23,8 @@ Each release has step-by-step directions, and every zip contains a `README-FIRST
 
 The tools were tested on this firmware only. The NPU tool checks the chip and the exact kernel and does nothing anywhere else. After an AYN firmware update, check the release notes before using a tool again.
 
+**Full spec sheet** of this unit (chip, memory, storage, screen, battery, controls, temperature limits), from a read-only root scan: [the412banner.github.io/Odin3Portal-Tools/spec-sheet.html](https://the412banner.github.io/Odin3Portal-Tools/spec-sheet.html)
+
 ## How the tools work
 
 **Root kit.** AYN's settings app has *Handheld Settings > Advanced > Run script as Root*, which hands each line of a picked file to a root service (`pservice`) and cuts lines at 256 characters. Each `run-*.sh` launcher is one short line that starts a full script in `RetroidRoot/tools/` (the same service exists on Retroid handhelds, where the scripts come from). Because the Odin 3 Portal's bootloader already reports unlocked, a Magisk-patched init_boot starts. Only init_boot of the active slot is written, and only after the backup and partition checks pass.
@@ -54,6 +56,7 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 |---|---|
 | `root/` | root kit: `run-1` … `run-5` launchers, `RetroidRoot/tools/`, directions |
 | `npu/` | NPU tool: module source, tested prebuilt files, Magisk module, Settings script, test tools |
+| `docs/` | the spec sheet web page (GitHub Pages) |
 | `package.sh` | builds every release zip; files that were tested on the device are checked against their recorded checksums (`npu/TESTED.sha256`) |
 | `.github/workflows/build.yml` | GitHub Actions: runs `package.sh` (and rebuilds the NPU module from source with clang 21.1.8 to check it is byte-identical), uploads the zips |
 

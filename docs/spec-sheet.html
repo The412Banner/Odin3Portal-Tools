@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AYN Odin 3 Portal — Full Spec Sheet</title>
+<meta name="description" content="AYN Odin 3 Portal full hardware and software spec sheet from a read-only root scan: chip, CPU, GPU, RAM, storage, screen, battery, controls, temperature limits.">
+<meta property="og:title" content="AYN Odin 3 Portal — Full Spec Sheet">
+<meta property="og:description" content="Everything a read-only root scan of the Odin 3 Portal found: CQ8725S, Adreno 830, 16 GB, 512 GB UFS 3.1, 120 Hz OLED HDR, temperature limits.">
+<style>
+  :root { --bg:#f3f5f8; --card:#fff; --text:#1b2130; --muted:#667085; --line:#e6e9ef; --band:#1f2a44;
+          --bandtext:#fff; --zebra:#f8f9fb; --good:#17834a; --bad:#c23b2e; --warn:#b26b00; --pill:#eef1f6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1217; --card:#181c24; --text:#e8ebf1; --muted:#98a1b3; --line:#272d39; --band:#2b3a5e;
+            --zebra:#1c212b; --good:#4ccb85; --bad:#f06a5c; --warn:#f0b04a; --pill:#232a36; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:14.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:14px 10px 40px; }
+  header { background:linear-gradient(135deg,#1f2a44,#3a4f86); color:#fff; border-radius:14px; padding:14px 16px; }
+  header h1 { margin:0; font-size:1.35rem; letter-spacing:.01em; }
+  header p { margin:3px 0 10px; opacity:.85; font-size:.85rem; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .pills span { background:rgba(255,255,255,.16); border-radius:999px; padding:3px 10px; font-size:.82rem; white-space:nowrap; }
+  .sheet { background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; margin-top:12px; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:top; text-align:left; }
+  tr.band td { background:var(--band); color:var(--bandtext); font-weight:700; font-size:.8rem;
+               letter-spacing:.08em; text-transform:uppercase; padding:7px 10px; border:0; }
+  tr:not(.band):nth-child(even) td { background:var(--zebra); }
+  td.k { width:32%; color:var(--muted); font-weight:600; font-size:.88rem; }
+  .y { color:var(--good); font-weight:700; } .n { color:var(--bad); font-weight:700; } .w { color:var(--warn); font-weight:700; }
+  .tag { display:inline-block; background:var(--pill); border-radius:6px; padding:0 6px; margin:1px 2px 1px 0; font-size:.84rem; }
+  .heat th { background:var(--zebra); color:var(--muted); font-size:.78rem; text-transform:uppercase; letter-spacing:.05em; text-align:center; }
+  .heat th:first-child, .heat td:first-child { text-align:left; }
+  .heat td { text-align:center; font-variant-numeric:tabular-nums; }
+  .heat td:first-child { color:var(--muted); font-weight:600; font-size:.88rem; }
+  .c { display:inline-block; min-width:44px; border-radius:6px; padding:1px 6px; font-weight:700; color:#fff; font-size:.86rem; }
+  .c1 { background:#d39e00; color:#1b2130; } .c2 { background:#e0712c; } .c3 { background:#c8432f; } .c4 { background:#8a2a20; }
+  .dash { color:var(--muted); }
+  .skin { display:flex; flex-wrap:wrap; gap:5px; }
+  .skin span { border-radius:6px; padding:2px 7px; font-size:.82rem; color:#fff; white-space:nowrap; }
+  .s1{background:#3b7dd8}.s2{background:#2a9d8f}.s3{background:#d39e00;color:#1b2130}.s4{background:#e0712c}.s5{background:#c8432f}.s6{background:#8a2a20}
+  .foot { color:var(--muted); font-size:.78rem; text-align:center; margin-top:12px; }
+  a { color:inherit; text-decoration:underline; text-underline-offset:2px; }
+  header a, .foot a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>AYN Odin 3 Portal</h1>
+  <p>Full system scan · 8 Dec 2026 · read-only scan with root on a retail 16 GB / 512 GB unit</p>
+  <div class="pills">
+    <span>CQ8725S</span><span>8-core 4.32 GHz</span><span>Adreno 830</span><span>16 GB RAM</span>
+    <span>512 GB UFS 3.1</span><span>120 Hz OLED HDR</span><span>9,281 mAh</span><span>Android 15</span>
+  </div>
+</header>
+
+<div class="sheet"><table>
+  <tr class="band"><td colspan="2">Chip</td></tr>
+  <tr><td class="k">Model</td><td>Qualcomm CQ8725S-3-AA "Dragonwing Q8" (Snapdragon 8 Elite class)</td></tr>
+  <tr><td class="k">CPU</td><td>Oryon 8-core: 6 × 3.53 GHz + 2 × 4.32 GHz</td></tr>
+  <tr><td class="k">GPU</td><td>Adreno 830, 160–1100 MHz (14 steps)</td></tr>
+  <tr><td class="k">Stock GPU driver</td><td>Qualcomm 800.72 · Vulkan 1.3 · OpenGL ES 3.2</td></tr>
+  <tr><td class="k">NPU (AI unit)</td><td>Hexagon V79 · off from the factory · <span class="y">✓ can be turned on</span> with the <a href="https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.1">NPU tool</a></td></tr>
+  <tr><td class="k">Rated temperature</td><td>−30 to +105 °C</td></tr>
+  <tr><td class="k">Speed mode</td><td>AYN mode 2 — high minimum clocks even at idle</td></tr>
+
+  <tr class="band"><td colspan="2">Memory &amp; storage</td></tr>
+  <tr><td class="k">RAM</td><td>16 GB LPDDR5X class, up to 4761 MHz</td></tr>
+  <tr><td class="k">Extra memory</td><td>4 GB swap file ("virtual memory") + 6 GB zram</td></tr>
+  <tr><td class="k">Storage</td><td>Micron 512 GB UFS 3.1 · wear 0–10 %</td></tr>
+  <tr><td class="k">microSD</td><td><span class="y">✓</span> slot</td></tr>
+  <tr><td class="k">System updates</td><td>A/B slots · running slot B</td></tr>
+
+  <tr class="band"><td colspan="2">Screen</td></tr>
+  <tr><td class="k">Panel</td><td>Visionox AMOLED, 1080 × 1920, ~6.9″</td></tr>
+  <tr><td class="k">Refresh</td><td>120 / 60 Hz (no VRR)</td></tr>
+  <tr><td class="k">HDR</td><td><span class="y">✓</span> HDR10 + HLG · 420 nits</td></tr>
+  <tr><td class="k">Colour modes</td><td>Native · sRGB · Display P3</td></tr>
+  <tr><td class="k">Auto-brightness</td><td><span class="n">✗</span> no light sensor</td></tr>
+  <tr><td class="k">Video out</td><td>DisplayPort over USB-C (untested)</td></tr>
+
+  <tr class="band"><td colspan="2">Battery &amp; USB</td></tr>
+  <tr><td class="k">Battery</td><td>9,281 mAh (measured 9,484) · 4.5 V max</td></tr>
+  <tr><td class="k">Charging</td><td>USB PD 3.0 + PPS · 80 % limit · amp limit</td></tr>
+  <tr><td class="k">USB-C</td><td>USB 3 Gen 2 · host + device (drives, pads, LAN, webcams)</td></tr>
+  <tr><td class="k">At scan</td><td>52 % · 27 °C · ~1 A draw</td></tr>
+
+  <tr class="band"><td colspan="2">Controls</td></tr>
+  <tr><td class="k">Pad</td><td>Shows as "Xbox Wireless Controller" (virtual, made by AYN mapping)</td></tr>
+  <tr><td class="k">Buttons</td><td>2 sticks + clicks · analog triggers · d-pad · ABXY · L1/R1 · Start/Select/Home · 2 back buttons</td></tr>
+  <tr><td class="k">AYN options</td><td>layout flip · trigger mode · deadzone + calibration · drift detect · gyro→stick · stick→mouse · touch mapping</td></tr>
+  <tr><td class="k">Motion</td><td>Gyro + accelerometer (QMI8658, 400 Hz) + compass</td></tr>
+  <tr><td class="k">Touch</td><td>FocalTech, 22 points</td></tr>
+  <tr><td class="k">Lights / haptics</td><td>RGB stick LEDs + charging LED · Qualcomm HD haptics</td></tr>
+  <tr><td class="k">Fingerprint</td><td><span class="n">✗</span></td></tr>
+
+  <tr class="band"><td colspan="2">Audio</td></tr>
+  <tr><td class="k">Speakers</td><td>Stereo, 2 × Awinic smart amps</td></tr>
+  <tr><td class="k">Headphone jack</td><td><span class="y">✓</span> 3.5 mm</td></tr>
+  <tr><td class="k">Bluetooth codecs</td><td>SBC · AAC · aptX / HD / Adaptive · LDAC · LE Audio</td></tr>
+
+  <tr class="band"><td colspan="2">Wireless &amp; sensors</td></tr>
+  <tr><td class="k">Wi-Fi</td><td><span class="y">✓</span> Wi-Fi 7 · 2.4 / 5 / 6 GHz</td></tr>
+  <tr><td class="k">Bluetooth</td><td><span class="y">✓</span> LE Audio + Auracast</td></tr>
+  <tr><td class="k">Not fitted</td><td><span class="n">✗</span> cellular · GPS · NFC · cameras · light · proximity · barometer</td></tr>
+  <tr><td class="k">UWB</td><td><span class="n">✗</span> chip never answers</td></tr>
+  <tr><td class="k">FM radio</td><td>driver only, no app</td></tr>
+
+  <tr class="band"><td colspan="2">Software</td></tr>
+  <tr><td class="k">Firmware</td><td>V1.0.0.259 (2 Dec 2026)</td></tr>
+  <tr><td class="k">Android</td><td>15 · security patch <span class="w">5 Jun 2025 (old)</span></td></tr>
+  <tr><td class="k">Kernel</td><td>Linux 6.6.87 GKI · 4 KB pages</td></tr>
+  <tr><td class="k">ntsync</td><td><span class="y">✓</span> built in, usable by Wine without root</td></tr>
+  <tr><td class="k">User namespaces</td><td><span class="n">✗</span> (Valve pressure-vessel can't run)</td></tr>
+  <tr><td class="k">Root</td><td><span class="y">✓</span> Magisk works · no-PC <a href="https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/rootkit-v1.0.0">root kit</a></td></tr>
+  <tr><td class="k">SELinux / boot</td><td>permissive · bootloader reports unlocked (orange) from the factory</td></tr>
+  <tr><td class="k">DRM</td><td><span class="n">Widevine L3</span> — SD streaming only; only AYN can fix</td></tr>
+  <tr><td class="k">HW video</td><td>Decode AV1 · HEVC · H.264 · VP9 · Dolby Vision — Encode H.264 · HEVC · HEIC</td></tr>
+  <tr><td class="k">Virtual machines</td><td>Gunyah, protected VMs only</td></tr>
+  <tr><td class="k">Apps</td><td>64-bit only</td></tr>
+  <tr><td class="k">AYN apps</td><td><span class="tag">Handheld Settings</span><span class="tag">Mapping</span><span class="tag">Game Assistant</span><span class="tag">Launcher</span><span class="tag">FOTA</span></td></tr>
+  </table></div>
+
+<div class="sheet"><table class="heat">
+  <tr class="band"><td colspan="5">Temperature limits (°C) — 77 sensors, 248 limit points</td></tr>
+  <tr><th>Part</th><th>Slows</th><th>Pauses</th><th>Turns off</th><th>Hot</th></tr>
+  <tr><td>CPU core</td><td class="dash">—</td><td><span class="c c2">108</span></td><td><span class="c c3">110</span></td><td><span class="c c4">115</span></td></tr>
+  <tr><td>Graphics</td><td><span class="c c1">95</span></td><td class="dash">—</td><td class="dash">—</td><td><span class="c c4">115</span></td></tr>
+  <tr><td>Memory</td><td><span class="c c1">90</span></td><td class="dash">—</td><td class="dash">—</td><td><span class="c c4">115</span></td></tr>
+  <tr><td>Board sensor</td><td><span class="c c2">78</span></td><td><span class="c c2">78</span></td><td><span class="c c3">80</span></td><td><span class="c c4">90</span></td></tr>
+  <tr><td>Power chips</td><td><span class="c c1">95</span></td><td><span class="c c1">95</span></td><td class="dash">—</td><td><span class="c c4">115</span></td></tr>
+  <tr><td>Battery</td><td class="dash">—</td><td class="dash">—</td><td class="dash">—</td><td><span class="c c3">80</span> <span class="c c4">90</span></td></tr>
+  <tr><td>Low battery</td><td>5 %</td><td>5 %</td><td class="dash">—</td><td class="dash">—</td></tr>
+</table>
+<table>
+  <tr><td class="k">Android skin levels</td><td><div class="skin"><span class="s1">Light 48</span><span class="s2">Moderate 49</span><span class="s3">Severe 50</span><span class="s4">Critical 60</span><span class="s5">Emergency 61</span><span class="s6">Shutdown 90</span></div></td></tr>
+  <tr><td class="k">Idle temps</td><td>skin 37.5 · battery 27 · CPU 37–46 · GPU ~37</td></tr>
+  <tr><td class="k">How it slows</td><td>Only on chip/board heat — no case-temperature slow-down program (no thermal-engine)</td></tr>
+  <tr><td class="k">Board sensor detail</td><td>78 °C: 6 cores paused + graphics slowed · 80 °C: 5 cores off</td></tr>
+  <tr><td class="k">Fan</td><td>AYN fan mode 5 · speed curve not readable</td></tr>
+  <tr><td class="k">Changeable?</td><td>Limit values are writable with root (until reboot). Not tested under a game load.</td></tr>
+  </table></div>
+
+<div class="sheet"><table>
+  <tr class="band"><td colspan="2">Not checked yet</td></tr>
+  <tr><td class="k">Thermal</td><td>Temperatures under a long game load</td></tr>
+  <tr><td class="k">Not decoded</td><td>Names of AYN speed mode 2 / fan mode 5 · where fan speed is set</td></tr>
+  <tr><td class="k">Not tested</td><td>Vulkan feature list · benchmark record · TV out · HDR in Bannerlator Wayland · microSD speed</td></tr>
+  <tr><td class="k">Can't read</td><td>Stick type (Hall / TMR / potentiometer)</td></tr>
+</table></div>
+
+<p class="foot">Firmware V1.0.0.259 · values read from the device itself, other units or firmware may differ<br>
+<a href="https://github.com/The412Banner/Odin3Portal-Tools">Odin3Portal-Tools on GitHub</a> · not made, supported or endorsed by AYN</p>
+
+</main>
+</body>
+</html>
