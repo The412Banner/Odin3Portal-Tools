@@ -31,7 +31,7 @@ data class DeviceStatus(
     val kernelOk get() = kernel == Tools.KERNEL_OK
     val npuSupported get() = socOk && kernelOk
     val isOdinPortal get() = model.equals("Odin3 Portal", ignoreCase = true)
-    val firmwareTested get() = firmware == Tools.FIRMWARE_TESTED
+    val firmwareTested get() = firmware == Tools.FIRMWARE_TESTED || firmware.startsWith(Tools.FIRMWARE_TESTED + "_")
     val slotLetter get() = slot.removePrefix("_").ifBlank { "?" }
 }
 
