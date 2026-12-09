@@ -1,4 +1,4 @@
-Odin NPU (release @VERSION@, module v1.0.0) - turn on the Hexagon NPU of the AYN Odin 3 Portal
+Odin NPU @VERSION@ - turn on the Hexagon NPU of the AYN Odin 3 Portal
 =====================================================================
 @DISCLAIMER@
 

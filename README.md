@@ -1,38 +1,47 @@
-Tools for the AYN Odin 3 Portal: turn on the Hexagon NPU that ships switched off, and root the device without a PC using AYN's built-in "Run script as Root" option. Both were tested on one Odin 3 Portal with the firmware listed below.
+A growing set of tools for the AYN Odin 3 Portal, built and tested on the device itself. Right now it has a root kit that roots the Odin with Magisk without a PC, and a tool that turns on the Hexagon NPU that ships switched off. New tools will be added here as they are made.
 
 > **Disclaimer:** Use these tools at your own risk. They change how your device starts and runs; a mistake can stop it from booting or cause data loss. The authors are not liable for any damage, data loss or other problems caused by using or misusing these methods. Rooting and changing system behaviour can void your AYN warranty. This project is not made, supported or endorsed by AYN and is not affiliated with AYN in any way.
+
+## Tools
+
+| Tool | Release | What it does | Needs |
+|---|---|---|---|
+| [Root kit](root/) | [`rootkit-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/rootkit-v1.0.0) | Roots the Odin with Magisk using AYN's built-in *Run script as Root*: backs up the boot partitions, flashes a Magisk-patched init_boot to the active slot after checks, restores stock. | Nothing but the device and the official Magisk app |
+| [NPU](npu/) | [`npu-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.0) | Turns on the Hexagon NPU (CDSP): Magisk module for every start, or a *Run script as Root* script until the next restart. | Root (Magisk) or *Run script as Root* |
+
+Each release has step-by-step directions, and every zip contains a `README-FIRST.txt`. Release tags are `<tool>-v<version>`.
 
 ## Tested device
 
 | | |
 |---|---|
 | Device | AYN Odin 3 Portal (`ro.product.model` = `Odin3 Portal`) |
-| Chip | Qualcomm Dragonwing Q8, part **CQ8725S** (soc_id 706), Oryon CPU, Adreno 830, Hexagon V79 NPU |
+| Chip | Qualcomm Dragonwing Q8, part **CQ8725S** (soc_id 706): Oryon CPU, Adreno 830, Hexagon V79 NPU |
 | Kernel | **6.6.87-android15-8-maybe-dirty-4k** (GKI) |
 | Firmware | Odin3Portal_V1.0.0.259_20261202 (Android 15) |
 | Bootloader | reports unlocked (orange) from the factory |
 
-Other devices and firmware versions are not tested. The NPU tool checks the chip and the exact kernel and does nothing anywhere else.
+The tools were tested on this firmware only. The NPU tool checks the chip and the exact kernel and does nothing anywhere else. After an AYN firmware update, check the release notes before using a tool again.
 
-## Tools
+## How the tools work
 
-| Tool | Release | What it does |
-|---|---|---|
-| [NPU](npu/) | `npu-v1.0.0-pre1` | Turns on the Hexagon NPU (CDSP) after boot: Magisk module (every start) or a Run-script-as-Root script (until restart). |
-| [Root kit](root/) | `rootkit-v1.0.0-pre1` | Backs up the boot partitions, flashes a Magisk-patched init_boot to the active slot with checks, restores stock. |
+**Root kit.** AYN's settings app has *Handheld Settings > Advanced > Run script as Root*, which hands each line of a picked file to a root service (`pservice`) and cuts lines at 256 characters. Each `run-*.sh` launcher is one short line that starts a full script in `RetroidRoot/tools/` (the same service exists on Retroid handhelds, where the scripts come from). Because the Odin 3 Portal's bootloader already reports unlocked, a Magisk-patched init_boot starts. Only init_boot of the active slot is written, and only after the backup and partition checks pass.
 
-Instructions are in each release and in `README-FIRST.txt` inside the zips.
+**NPU.** At boot, Qualcomm's bootloader applies a "partial goods" mask (`0x9040` on CQ8725S) and writes `status = "no"` into the CDSP node `/soc/remoteproc-cdsp@32300000`. The firmware and Android's own `qcom_q6v5_pas` driver are still on the device. The module (`enable_cdsp_own.ko`) sets the node back to `okay` and registers it, so the stock driver starts the NPU through TrustZone. No partition is changed.
 
-### Why the NPU is off
-At boot, Qualcomm's bootloader applies a "partial goods" mask (`0x9040` on CQ8725S) and writes `status = "no"` into the CDSP node `/soc/remoteproc-cdsp@32300000`. The CDSP firmware and Android's `qcom_q6v5_pas` driver are still on the device. The module (`enable_cdsp_own.ko`) sets the node back to `okay` and registers it, so the stock driver loads the firmware through TrustZone and starts the NPU. No partition is changed.
+## Repository layout
 
-## Building
-The releases ship the exact module and scripts that were tested on the device. GitHub Actions (`.github/workflows/build.yml`) rebuilds the module from the original source with clang 21.1.8 and checks that it is byte-identical to the shipped `npu/prebuilt/enable_cdsp_own.ko`, then packages both releases (`package.sh`) and checks every packaged file against the tested checksums. `npu/tools/extract_kmi.py` reads the kernel numbers the module needs (symbol CRCs, struct module layout, kCFI hash) from a device's own modules.
+| Folder | |
+|---|---|
+| `root/` | root kit: `run-1` … `run-5` launchers, `RetroidRoot/tools/`, directions |
+| `npu/` | NPU tool: module source, tested prebuilt files, Magisk module, Settings script, test tools |
+| `package.sh` | builds every release zip; files that were tested on the device are checked against their recorded checksums (`npu/TESTED.sha256`) |
+| `.github/workflows/build.yml` | GitHub Actions: runs `package.sh` (and rebuilds the NPU module from source with clang 21.1.8 to check it is byte-identical), uploads the zips |
 
 ## Credits
-- [yantalibal-null](https://github.com/yantalibal-null) – found that the Odin 3 NPU is only switched off by software, published the runtime method and **wrote the kernel module used here** ([Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750), Odin 3 Ultra). `npu/src/` is his code, unmodified.
+- [topjohnwu](https://github.com/topjohnwu) – [Magisk](https://github.com/topjohnwu/Magisk), used by the root kit and the NPU Magisk module (not included; download the official app).
+- [yantalibal-null](https://github.com/yantalibal-null) – found that the Odin 3 NPU is only switched off by software, published the method and wrote the kernel module used by the NPU tool ([Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750)). `npu/src/` is his code, unmodified.
 - [Armada OS](https://github.com/armada-os) – enables the same CDSP on the Odin 3 / Odin 3 Portal under Linux ([armada](https://github.com/armada-os/armada)), which confirmed the hardware works.
-- [topjohnwu](https://github.com/topjohnwu) – [Magisk](https://github.com/topjohnwu/Magisk), used for root (not included; download the official app).
 
 ## Licence
 GPL-2.0 (see `LICENSE`) for this repo's own files. `npu/src/mod.c` and `npu/src/mod_meta.S` (and the module built from them) are yantalibal-null's work from Nexagon-sm8750, included unmodified with credit; his repo does not state a licence.
