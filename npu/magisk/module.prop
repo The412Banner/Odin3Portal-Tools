@@ -1,0 +1,6 @@
+id=odinnpu
+name=Odin NPU (Hexagon CDSP on)
+version=@VERSION@
+versionCode=@VERSIONCODE@
+author=The412Banner
+description=Turns on the AYN Odin 3 Portal Hexagon NPU at every boot. Skips other chips/kernels. Disables itself if a boot attempt crashed. Log: module folder npu.log.

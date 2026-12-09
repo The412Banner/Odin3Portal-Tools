@@ -1,0 +1,37 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      npu_version:
+        description: NPU release version
+        default: v1.0.0-pre1
+      rootkit_version:
+        description: Root kit release version
+        default: v1.0.0-pre1
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang, lld, llvm
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang lld llvm
+      - name: Build and package
+        env:
+          NPU_VERSION: ${{ inputs.npu_version || 'v1.0.0-pre1' }}
+          ROOTKIT_VERSION: ${{ inputs.rootkit_version || 'v1.0.0-pre1' }}
+        run: |
+          echo "NDK: $ANDROID_NDK_LATEST_HOME"
+          sh package.sh
+          test -f out/npu/npu_ping
+      - uses: actions/upload-artifact@v4
+        with:
+          name: odin-npu
+          path: out/npu/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: odin-rootkit
+          path: out/root/

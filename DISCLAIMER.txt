@@ -1,0 +1,5 @@
+DISCLAIMER: Use these tools at your own risk. They change how your device starts and runs; a mistake
+can stop it from booting or cause data loss. The authors are not liable for any damage, data loss or
+other problems caused by using or misusing these methods. Rooting and changing system behaviour can
+void your AYN warranty. This project is not made, supported or endorsed by AYN and is not affiliated
+with AYN in any way.
