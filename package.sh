@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build and package both releases into out/npu and out/root. Used by .github/workflows/build.yml.
 set -eu
-NPU_VERSION=${NPU_VERSION:-v1.0.0}
+NPU_VERSION=${NPU_VERSION:-v1.0.1}
 ROOTKIT_VERSION=${ROOTKIT_VERSION:-v1.0.0}
 rm -rf out; mkdir -p out/npu out/root out/stage
 
