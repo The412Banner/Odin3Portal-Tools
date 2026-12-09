@@ -1,6 +1,9 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.the412banner.odin3tools.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +71,7 @@ fun AboutScreen(vm: AppViewModel, wide: Boolean) {
         Surface(Modifier.fillMaxWidth().padding(top = 4.dp), shape = RoundedCornerShape(22.dp), color = x.surf2, border = BorderStroke(1.dp, x.outlineV)) {
             Box(Modifier.background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, x.surf2)))) {
                 Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    LeadIcon(Icons.Rounded.Memory, Tone.PRIMARY, 64)
+                    Image(painterResource(R.drawable.app_logo), "Odin 3 Portal Tools", Modifier.size(104.dp).clip(RoundedCornerShape(24.dp)))
                     Spacer(Modifier.size(10.dp))
                     Text("Odin 3 Portal Tools", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                     Text("App ${BuildConfig.VERSION_NAME} · rootkit ${BuildConfig.ROOTKIT_VERSION} · npu ${BuildConfig.NPU_VERSION}",

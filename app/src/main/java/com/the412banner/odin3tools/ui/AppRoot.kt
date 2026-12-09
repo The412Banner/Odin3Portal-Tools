@@ -233,11 +233,10 @@ private fun AppRail(current: Screen, go: (Screen) -> Unit, s: DeviceStatus) {
         modifier = Modifier.fillMaxHeight(),
         containerColor = x.surf1,
         header = {
-            Box(
-                Modifier.padding(top = 8.dp, bottom = 10.dp).size(44.dp).clip(RoundedCornerShape(14.dp))
-                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, androidx.compose.ui.graphics.Color(0xFF3C8FD8)))),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.Memory, null, tint = androidx.compose.ui.graphics.Color(0xFF00221F)) }
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(com.the412banner.odin3tools.R.drawable.app_logo), "Odin 3 Portal Tools",
+                Modifier.padding(top = 8.dp, bottom = 10.dp).size(48.dp).clip(RoundedCornerShape(12.dp)),
+            )
         },
     ) {
         val colors = NavigationRailItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
