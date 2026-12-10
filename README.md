@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/odin3-portal-tools.png" alt="Odin 3 Portal Tools" width="256"></p>
+
 A growing set of tools for the AYN Odin 3 Portal, built and tested on the device itself. Right now it has a root kit that roots the Odin with Magisk without a PC, and a tool that turns on the Hexagon NPU that ships switched off. New tools will be added here as they are made.
 
 > **Disclaimer:** Use these tools at your own risk. They change how your device starts and runs; a mistake can stop it from booting or cause data loss. The authors are not liable for any damage, data loss or other problems caused by using or misusing these methods. Rooting and changing system behaviour can void your AYN warranty. This project is not made, supported or endorsed by AYN and is not affiliated with AYN in any way.
