@@ -263,7 +263,7 @@ private fun OptionsSheet(o: TestOptions, onChange: (TestOptions) -> Unit, onDone
             Segmented(listOf("signed" to "Signed", "unsigned" to "Unsigned", "both" to "Both"), o.process, { onChange(o.copy(process = it)) })
         }
         OptRow("Stop at first failure", null) { Switch(o.stopOnFail, { onChange(o.copy(stopOnFail = it)) }) }
-        OptRow("Save a report after each run", "Download/OdinTools/test-report-*.txt") { Switch(o.saveReport, { onChange(o.copy(saveReport = it)) }) }
+        OptRow("Save a report after each run", "Download/O3PTools/test-report-*.txt") { Switch(o.saveReport, { onChange(o.copy(saveReport = it)) }) }
         Text("NPU library path", fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp))
         Text("ADSP_LIBRARY_PATH for the test tools", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(

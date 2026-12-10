@@ -1,6 +1,8 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.material.icons.rounded.SystemUpdate
+import com.the412banner.odin3tools.core.Updater
 import androidx.compose.ui.text.style.TextOverflow
 import com.the412banner.odin3tools.ui.components.gridColumns
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -102,6 +104,12 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
             }
         }
 
+        val upd by vm.update.collectAsStateWithLifecycle()
+        (upd as? Updater.Check.Newer)?.let { u ->
+            Banner(Tone.PRIMARY, Icons.Rounded.SystemUpdate, "Update available", "O3P Tools ${u.release.version} is ready.") {
+                Button({ vm.updatePrompt.value = u.release }) { Text("Update") }
+            }
+        }
         if (s.loaded && !s.isOdinPortal) Banner(Tone.WARN, Icons.Rounded.Warning, "Not an Odin 3 Portal",
             "These tools were made and tested on the AYN Odin 3 Portal. On ${s.model} the NPU tool stays locked unless the chip and kernel match.")
         if (s.loaded && !s.kernelOk) Banner(Tone.ERR, Icons.Rounded.Warning, "Kernel not supported",

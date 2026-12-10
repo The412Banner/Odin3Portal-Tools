@@ -1,6 +1,10 @@
 package com.the412banner.odin3tools.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.rounded.SystemUpdate
+import com.the412banner.odin3tools.BuildConfig
+import com.the412banner.odin3tools.core.Updater
 import com.the412banner.odin3tools.ui.components.AppDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -202,6 +206,8 @@ private fun MainShell(vm: AppViewModel) {
                             Screen.ABOUT -> AboutScreen(vm, wide)
                         }
                     }
+                    val prompt by vm.updatePrompt.collectAsStateWithLifecycle()
+                    prompt?.let { UpdateDialog(vm, it) }
                     val h = handoff
                     if (h != null && !hidden) HandoffDialog(h, onOpen = { hidden = true; vm.openSettings() }, onHide = { hidden = true }, onStop = vm::cancelAction)
                 }
@@ -282,6 +288,33 @@ private fun WaitingBar(file: String, onOpen: () -> Unit, onStop: () -> Unit) {
             TextButton(onStop) { Text("Stop", color = x.err) }
         }
     }
+}
+
+@Composable
+private fun UpdateDialog(vm: AppViewModel, r: Updater.Release) {
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val progress by vm.updateProgress.collectAsStateWithLifecycle()
+    val working = busy == "update"
+    AppDialog(
+        onDismissRequest = { if (!working) vm.updatePrompt.value = null },
+        icon = { Icon(Icons.Rounded.SystemUpdate, null) },
+        title = { Text("Update available") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("O3P Tools ${r.version} is ready (you have ${BuildConfig.VERSION_NAME}).", fontSize = 14.sp)
+                if (r.notes.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(r.notes.take(2000), fontSize = 12.5.sp, lineHeight = 18.sp)
+                }
+                progress?.let {
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        },
+        confirmButton = { Button({ vm.installUpdate() }, enabled = !working) { Text(if (working) "Downloading…" else "Update") } },
+        dismissButton = { TextButton({ vm.updatePrompt.value = null }, enabled = !working) { Text("Later") } },
+    )
 }
 
 @Composable

@@ -141,6 +141,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val checkUpdates = MutableStateFlow(prefs.checkUpdates)
     val update = MutableStateFlow<Updater.Check?>(null)
     val updateProgress = MutableStateFlow<Float?>(null)
+    /** Newer release found by the check at app start: shown once as a dialog (Later hides it until the next start). */
+    val updatePrompt = MutableStateFlow<Updater.Release?>(null)
 
     val magiskRelease = MutableStateFlow<Magisk.Release?>(null)
     val magiskProgress = MutableStateFlow<Float?>(null)
@@ -525,7 +527,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (o.saveReport) {
             withContext(Dispatchers.Main) { c.flush() }
             val report = buildReport(c, startIndex)
-            val name = "OdinTools/test-report-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".txt"
+            val name = "O3PTools/test-report-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".txt"
             val saved = saveText(name, report)
             lastReport.value = report
             snack("$passed/$done passed · " + (saved ?: "report not saved"))
@@ -693,7 +695,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun save(name: String, text: String) = viewModelScope.launch {
-        snack(saveText("OdinTools/$name", text) ?: "Could not save")
+        snack(saveText("O3PTools/$name", text) ?: "Could not save")
     }
 
     fun share(name: String, text: String) = viewModelScope.launch {
@@ -715,7 +717,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val r = Updater.check(BuildConfig.VERSION_NAME)
             update.value = r
             if (manual && r is Updater.Check.Failed) snack("Could not reach GitHub")
-            if (r is Updater.Check.Newer) log("update available: ${r.release.version}")
+            if (r is Updater.Check.Newer) {
+                log("update available: ${r.release.version}")
+                if (!manual) updatePrompt.value = r.release
+            }
         }
     }
 
@@ -728,6 +733,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val dl = Net.download(url, f, r.sha256) { updateProgress.value = it }
         updateProgress.value = null
         dl.onSuccess { apk ->
+            updatePrompt.value = null
             when (val o = Installer.install(ctx, apk)) {
                 is Installer.Outcome.Installed -> snack("Updated")
                 is Installer.Outcome.Failed -> snack("Update failed: ${o.message}")

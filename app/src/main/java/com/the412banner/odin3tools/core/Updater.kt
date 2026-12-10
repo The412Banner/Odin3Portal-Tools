@@ -7,7 +7,7 @@ object Updater {
     const val PAGE = "https://github.com/${Tools.REPO}/releases"
     private const val API = "https://api.github.com/repos/${Tools.REPO}/releases?per_page=30"
 
-    data class Release(val tag: String, val version: String, val apkUrl: String?, val apkName: String?, val sha256: String?, val page: String)
+    data class Release(val tag: String, val version: String, val apkUrl: String?, val apkName: String?, val sha256: String?, val page: String, val notes: String = "")
 
     sealed class Check {
         data class Newer(val release: Release) : Check()
@@ -37,7 +37,7 @@ object Updater {
                         break
                     }
                 }
-                val r = Release(tag, tag.removePrefix("app-v"), url, name, sha, o.optString("html_url", PAGE))
+                val r = Release(tag, tag.removePrefix("app-v"), url, name, sha, o.optString("html_url", PAGE), o.optString("body", "").trim())
                 if (best == null || compare(r.version, best.version) > 0) best = r
             }
             val b = best
