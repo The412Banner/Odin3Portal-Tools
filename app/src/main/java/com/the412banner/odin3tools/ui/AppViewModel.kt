@@ -91,6 +91,9 @@ data class TestRow(
     val selected: Boolean = true, val state: TState = TState.IDLE, val ms: Long? = null,
 )
 
+private val KMSG_TIME = Regex("""^\[\s*[\d.]+\]\s*""")
+private val BAD_WORDS = Regex("error|fail|fatal|crash|panic")
+
 val TEST_DEFS = listOf(
     TestRow("dev", "Device and kernel", "Chip CQ8725S and the tested kernel", false, false),
     TestRow("state", "NPU state", "remoteproc ${Tools.CDSP_NAME} is running", true, true),
@@ -592,7 +595,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 when (src) {
                     LogSource.KERNEL -> Shell.stream("dmesg -w", true) { l ->
                         val lv = levelOf(l)
-                        buf.add(l.replace(Regex("""^\[\s*[\d.]+\]\s*"""), ""), kindOf(lv), lv, "kernel")
+                        buf.add(l.replace(KMSG_TIME, ""), kindOf(lv), lv, "kernel")
                     }
                     LogSource.LOGCAT -> {
                         val re = Regex("""^\S+\s+(\d\d:\d\d:\d\d)\.\d+\s+\d+\s+\d+\s+([VDIWEF])\s+(.*?)\s*:\s(.*)$""")
@@ -619,7 +622,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun levelOf(l: String): Char {
         val t = l.lowercase()
         return when {
-            Regex("error|fail|fatal|crash|panic").containsMatchIn(t) -> 'E'
+            BAD_WORDS.containsMatchIn(t) -> 'E'
             t.contains("warn") -> 'W'
             else -> 'I'
         }

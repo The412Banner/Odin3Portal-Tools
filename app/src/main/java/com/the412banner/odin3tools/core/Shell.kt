@@ -134,7 +134,8 @@ object Shell {
         val c = make("c"); val o = make("o"); val r = make("r"); val p = make("p"); val w = make("w")
         c.writeText(cmd + "\n")
         w.writeText(
-            "setsid sh -c \"sh ${c.path} > ${o.path} 2>&1 < /dev/null; echo \\\$? > ${r.path}\" &\n" +
+            // The outer sh must not keep pservice's output pipe open, or pservice waits for the whole job to end.
+            "setsid sh -c \"sh ${c.path} > ${o.path} 2>&1 < /dev/null; echo \\\$? > ${r.path}\" > /dev/null 2>&1 < /dev/null &\n" +
                 "echo \$! > ${p.path}\n",
         )
         return AynJob(listOf(c, o, r, p, w), c, o, r, p, w)
