@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/odin3-portal-tools.png" alt="Odin 3 Portal Tools" width="256"></p>
+A growing set of tools for the AYN Odin 3 Portal, built and tested on the device itself. It has a root kit that roots the Odin with Magisk without a PC, a tool that turns on the Hexagon NPU that ships switched off, and the O3P Tools app that does all of it from one place. New tools will be added here as they are made.
 
-A growing set of tools for the AYN Odin 3 Portal, built and tested on the device itself. Right now it has a root kit that roots the Odin with Magisk without a PC, and a tool that turns on the Hexagon NPU that ships switched off. New tools will be added here as they are made.
+<p align="center"><img src="assets/odin3-portal-tools.png" alt="Odin 3 Portal Tools" width="256"></p>
 
 > **Disclaimer:** Use these tools at your own risk. They change how your device starts and runs; a mistake can stop it from booting or cause data loss. The authors are not liable for any damage, data loss or other problems caused by using or misusing these methods. Rooting and changing system behaviour can void your AYN warranty. This project is not made, supported or endorsed by AYN and is not affiliated with AYN in any way.
 
@@ -16,8 +16,27 @@ Everything a read-only root scan of the Odin 3 Portal found: chip, CPU, GPU, mem
 |---|---|---|---|
 | [Root kit](root/) | [`rootkit-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/rootkit-v1.0.0) | Roots the Odin with Magisk using AYN's built-in *Run script as Root*: backs up the boot partitions, flashes a Magisk-patched init_boot to the active slot after checks, restores stock. | Nothing but the device and the official Magisk app |
 | [NPU](npu/) | [`npu-v1.0.1`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.1) | Turns on the Hexagon NPU (CDSP): Magisk module for every start, or a *Run script as Root* script until the next restart, plus a check script that writes NPU on/off to a file. | Root (Magisk) or *Run script as Root* |
+| [O3P Tools app](#o3p-tools-app) | [`app-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.0.0) | Android app for all of the above: root status, root kit steps, NPU on/off and checks, live temperatures and clocks with a game log, a spec sheet made on the device, and boot backups. | Nothing for the status pages; root for the rest (it can use AYN's built-in root, see below) |
 
 Each release has step-by-step directions, and every zip contains a `README-FIRST.txt`. Release tags are `<tool>-v<version>`.
+
+## O3P Tools app
+
+O3P Tools puts the root kit, the NPU tool and some extra tools into one Android app. Install the APK from the [latest app release](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.0.0); later versions show up in the app itself (Update available).
+
+<p align="center"><img src="assets/o3p-tools.png" alt="O3P Tools" width="200"></p>
+
+- **Home**: root state, NPU state, boot slot, boot state, kernel and SELinux at a glance.
+- **Root kit**: the same steps as the scripts, run from the app. The last step allows the app in Magisk by itself (Magisk 31.1 has no root pop-up any more).
+- **NPU**: turn the NPU on now or at every start (Magisk module), read its details, run the NPU checks.
+- **Monitor**: live CPU and GPU clocks, temperatures with their limits, battery power, and a game log saved as a CSV file.
+- **Spec sheet**: makes a spec sheet of your own device as a web page, without serial numbers or addresses.
+- **Boot backup**: saves the boot partitions to a folder you pick and puts init_boot back from such a backup after checks.
+- **Logs**: live kernel and Android logs.
+
+**Root without Magisk.** AYN's root service (`pservice`, the one behind *Run script as Root*) answers any app and does not check who is asking. When Magisk has not allowed O3P Tools, the app uses that service for root, so it works on a stock Odin too. This also means any app on the device can get root this way; AYN may close it in a firmware update, and the app then falls back to Magisk.
+
+The app keeps one layout size on every display size and font size setting (the Odin at 345 dpi); text size can be changed under About.
 
 ## Tested device
 
@@ -60,6 +79,7 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 
 | Folder | |
 |---|---|
+| `app/` | the O3P Tools Android app (Kotlin, Jetpack Compose); `.github/workflows/build-app.yml` builds it |
 | `root/` | root kit: `run-1` … `run-6` launchers, `RetroidRoot/tools/`, directions |
 | `npu/` | NPU tool: module source, tested prebuilt files, Magisk module, Settings script, test tools |
 | `docs/` | the spec sheet web page (GitHub Pages) |

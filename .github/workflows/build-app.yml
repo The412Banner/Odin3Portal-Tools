@@ -1,7 +1,7 @@
 name: Build app
 on:
   push:
-    branches: [feat/app]
+    branches: [feat/app, main]
     paths:
       - 'app/**'
       - 'gradle/**'
