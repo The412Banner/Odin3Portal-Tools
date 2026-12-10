@@ -1,6 +1,8 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.SystemUpdate
 import com.the412banner.odin3tools.core.Updater
 import androidx.compose.ui.text.style.TextOverflow
@@ -179,9 +181,9 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
         SectionTitle("Quick actions")
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val actions = listOf<Triple<ImageVector, String, Screen>>(
-                Triple(Icons.Rounded.Bolt, "NPU", Screen.NPU),
                 Triple(Icons.Rounded.Science, "Run tests", Screen.TESTS),
-                Triple(Icons.Rounded.Terminal, "Live logs", Screen.LOGS),
+                Triple(Icons.Rounded.Description, "Spec sheet", Screen.SPEC),
+                Triple(Icons.Rounded.Save, "Boot backup", Screen.BACKUP),
                 Triple(Icons.Rounded.FolderOpen, "Root kit", Screen.ROOT),
             )
             val per = gridColumns(maxWidth, 104.dp, 4)

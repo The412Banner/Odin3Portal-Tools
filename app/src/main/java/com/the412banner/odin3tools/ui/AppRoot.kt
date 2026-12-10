@@ -1,6 +1,12 @@
 package com.the412banner.odin3tools.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Thermostat
+import com.the412banner.odin3tools.ui.screens.BackupScreen
+import com.the412banner.odin3tools.ui.screens.SpecScreen
+import com.the412banner.odin3tools.ui.screens.MonitorScreen
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material.icons.rounded.SystemUpdate
 import com.the412banner.odin3tools.BuildConfig
@@ -113,11 +119,16 @@ enum class Screen(val label: String, val icon: ImageVector, val title: String, v
     ROOT("Root", Icons.Rounded.Shield, "Root kit", "Magisk without a PC"),
     NPU("NPU", Icons.Rounded.Memory, "NPU", "Hexagon V79 (CDSP)"),
     TESTS("Tests", Icons.Rounded.Science, "Tests", "NPU and device checks"),
+    MONITOR("Monitor", Icons.Rounded.Thermostat, "Monitor", "Temperatures, clocks, game log"),
+    SPEC("Spec sheet", Icons.Rounded.Description, "Spec sheet", "This device as a web page"),
+    BACKUP("Backup", Icons.Rounded.Save, "Boot backup", "Boot partitions to a folder"),
     LOGS("Logs", Icons.Rounded.Terminal, "Live logs", "Kernel, logcat, tool output"),
     ABOUT("About", Icons.Rounded.Info, "About", "Version, updates, credits"),
 }
 
-private val NAV = listOf(Screen.HOME, Screen.ROOT, Screen.NPU, Screen.TESTS, Screen.LOGS)
+/** Bottom bar (portrait): five pages. The side rail (landscape) shows every page. */
+private val NAV = listOf(Screen.HOME, Screen.ROOT, Screen.NPU, Screen.MONITOR, Screen.LOGS)
+private val RAIL = listOf(Screen.HOME, Screen.ROOT, Screen.NPU, Screen.TESTS, Screen.MONITOR, Screen.LOGS, Screen.SPEC, Screen.BACKUP)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -203,6 +214,9 @@ private fun MainShell(vm: AppViewModel) {
                             Screen.NPU -> NpuScreen(vm, wide, go)
                             Screen.TESTS -> TestsScreen(vm, wide)
                             Screen.LOGS -> LogsScreen(vm, wide)
+                            Screen.MONITOR -> MonitorScreen(wide)
+                            Screen.SPEC -> SpecScreen(wide = wide)
+                            Screen.BACKUP -> BackupScreen(wide)
                             Screen.ABOUT -> AboutScreen(vm, wide)
                         }
                     }
@@ -264,11 +278,11 @@ private fun AppRail(current: Screen, go: (Screen) -> Unit, s: DeviceStatus, shor
         if (short) {
             // Low screen (large display size held sideways): the items scroll instead of being cut off.
             Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-                NAV.forEach { sc -> NavigationRailItem(current == sc, { go(sc) }, { Icon(sc.icon, sc.label) }, label = { label(sc.label) }, colors = colors) }
+                RAIL.forEach { sc -> NavigationRailItem(current == sc, { go(sc) }, { Icon(sc.icon, sc.label) }, label = { label(sc.label) }, colors = colors) }
                 NavigationRailItem(current == Screen.ABOUT, { go(Screen.ABOUT) }, { Icon(Screen.ABOUT.icon, "About") }, label = { label("About") }, colors = colors)
             }
         } else {
-            NAV.forEach { sc -> NavigationRailItem(current == sc, { go(sc) }, { Icon(sc.icon, sc.label) }, label = { label(sc.label) }, colors = colors) }
+            RAIL.forEach { sc -> NavigationRailItem(current == sc, { go(sc) }, { Icon(sc.icon, sc.label) }, label = { label(sc.label) }, colors = colors) }
             Spacer(Modifier.weight(1f))
             NavigationRailItem(current == Screen.ABOUT, { go(Screen.ABOUT) }, { Icon(Screen.ABOUT.icon, "About") }, label = { label("About") }, colors = colors)
             Spacer(Modifier.height(8.dp))
