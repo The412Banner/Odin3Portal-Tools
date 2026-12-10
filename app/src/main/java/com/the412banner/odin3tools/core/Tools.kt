@@ -59,6 +59,16 @@ object Tools {
 
     fun hasCheckTools() = npuCheck.exists() && npuCheckUnsigned.exists()
 
+    /**
+     * Shell command that runs [f] as root from /data/local/tmp. Android's linker does not let programs in app data
+     * load /vendor/lib64/libcdsprpc.so ("not accessible for the namespace"), the same file runs from /data/local/tmp.
+     */
+    fun rootRun(f: File, env: String = ""): String {
+        val d = "/data/local/tmp/o3ptools"
+        val t = "$d/${f.name}"
+        return "mkdir -p $d && cp -f ${Shell.quote(f.absolutePath)} $t && chmod 755 $t && { $env $t; r=\$?; rm -f $t; rmdir $d 2>/dev/null; exit \$r; }"
+    }
+
     fun koOk(): Boolean = ko.exists() && sha256(ko) == KO_SHA256
 
     fun sha256(f: File): String {

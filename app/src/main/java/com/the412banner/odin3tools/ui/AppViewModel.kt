@@ -16,6 +16,7 @@ import com.the412banner.odin3tools.core.Magisk
 import com.the412banner.odin3tools.core.ModuleState
 import com.the412banner.odin3tools.core.Net
 import com.the412banner.odin3tools.core.NpuState
+import com.the412banner.odin3tools.core.PServer
 import com.the412banner.odin3tools.core.Prefs
 import com.the412banner.odin3tools.core.Shell
 import com.the412banner.odin3tools.core.StatusLoader
@@ -99,6 +100,7 @@ val TEST_DEFS = listOf(
     TestRow("caps", "DSP capabilities", "Hexagon version, HVX, VTCM (npu_check)", true, true),
     TestRow("unsigned", "Unsigned process", "The process type apps use (npu_check_unsigned)", true, true),
     TestRow("kmsg", "Kernel log scan", "No CDSP crash or error since boot", true, false),
+    TestRow("pserver", "AYN root service", "Runs id through AYN's PServer (no Magisk needed)", false, false),
 )
 
 data class NpuDetails(val values: Map<String, Long>, val signedOpen: Int?, val unsignedEnable: Int?)
@@ -419,7 +421,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun readDetails() = action("details") {
         if (!Tools.hasCheckTools()) { npuConsole.add("npu_check is not in this build", Kind.ERROR); return@action }
         npuConsole.add("$ su -c npu_check", Kind.CMD)
-        val r = Shell.su("ADSP_LIBRARY_PATH=${Shell.quote(testOptions.value.libPath)} ${Shell.quote(Tools.npuCheck.absolutePath)}", 30_000)
+        val r = Shell.su(Tools.rootRun(Tools.npuCheck, "ADSP_LIBRARY_PATH=${Shell.quote(testOptions.value.libPath)}"), 30_000)
         r.lines.forEach { npuConsole.add(it, classify(it)) }
         npuDetails.value = parseDetails(r.out)
     }
@@ -526,6 +528,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun runOne(id: String, o: TestOptions): Pair<Boolean, List<String>> {
         val lib = "ADSP_LIBRARY_PATH=${Shell.quote(o.libPath)}"
         return when (id) {
+            "pserver" -> {
+                val out = withContext(Dispatchers.IO) { PServer.run("id") }
+                out.contains("uid=0") to listOf("PServerBinder: $out")
+            }
             "dev" -> {
                 val s = status.value
                 (s.socOk && s.kernelOk) to listOf("model ${s.model} · chip ${s.soc} · kernel ${s.kernel}" + if (!s.kernelOk) " (tested: ${Tools.KERNEL_OK})" else "")
@@ -543,19 +549,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 (v == "running") to listOf("init.svc.vendor.cdsprpcd = ${v.ifBlank { "(not set)" }}")
             }
             "ping" -> {
-                val r = Shell.su("$lib ${Shell.quote(Tools.npuPing.absolutePath)}", 30_000)
+                val r = Shell.su(Tools.rootRun(Tools.npuPing, lib), 30_000)
                 (r.ok && r.out.contains("= 0 (0x0)")) to r.lines
             }
             "caps" -> {
                 if (!Tools.hasCheckTools()) return false to listOf("npu_check is not in this build")
-                val r = Shell.su("$lib ${Shell.quote(Tools.npuCheck.absolutePath)}", 30_000)
+                val r = Shell.su(Tools.rootRun(Tools.npuCheck, lib), 30_000)
                 val d = parseDetails(r.out)
                 if (d.values.isNotEmpty()) npuDetails.value = d
                 (r.ok && d.values.containsKey("ARCH_VER")) to r.lines
             }
             "unsigned" -> {
                 if (!Tools.hasCheckTools()) return false to listOf("npu_check_unsigned is not in this build")
-                val r = Shell.su("$lib ${Shell.quote(Tools.npuCheckUnsigned.absolutePath)}", 30_000)
+                val r = Shell.su(Tools.rootRun(Tools.npuCheckUnsigned, lib), 30_000)
                 r.ok to r.lines
             }
             "kmsg" -> {
