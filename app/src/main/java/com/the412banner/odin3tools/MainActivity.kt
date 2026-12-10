@@ -1,6 +1,7 @@
 package com.the412banner.odin3tools
 
 import android.os.Bundle
+import com.the412banner.odin3tools.ui.components.LocalAppDensity
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -42,7 +43,7 @@ class MainActivity : ComponentActivity() {
                 minOf(b.width(), b.height())
             }
             val density = Density(shortPx / DESIGN_SHORT_DP, TEXT_SIZES[textSize]?.second ?: 1f)
-            CompositionLocalProvider(LocalDensity provides density) {
+            CompositionLocalProvider(LocalDensity provides density, LocalAppDensity provides density) {
                 OdinTheme(theme) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { AppRoot(vm) }
                 }

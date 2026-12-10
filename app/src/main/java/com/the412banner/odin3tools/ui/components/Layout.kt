@@ -7,6 +7,15 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
@@ -116,3 +125,55 @@ fun FitRow(
 /** Columns for a grid of cards at least [minCell] wide (counted in text room), between 1 and [max]. */
 @Composable
 fun gridColumns(width: Dp, minCell: Dp, max: Int): Int = (textRoom(width) / minCell).toInt().coerceIn(1, max)
+
+/**
+ * The app's fixed drawing size (set in MainActivity). Dialogs and sheets get their own window, which uses the
+ * system display size again, so their content must provide this density itself.
+ */
+val LocalAppDensity = staticCompositionLocalOf<Density?> { null }
+
+@Composable
+fun ProvideAppDensity(content: @Composable () -> Unit) {
+    val d = LocalAppDensity.current
+    if (d == null) content() else CompositionLocalProvider(LocalDensity provides d, content = content)
+}
+
+/** AlertDialog look-alike drawn at the app's fixed size (a plain AlertDialog would follow the system display size). */
+@Composable
+fun AppDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+) {
+    Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false)) {
+        ProvideAppDensity {
+            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                Surface(
+                    Modifier.widthIn(min = 280.dp, max = 560.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
+                ) {
+                    Column(Modifier.padding(24.dp)) {
+                        if (icon != null) Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp)) {
+                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.secondary) { icon() }
+                        }
+                        if (title != null) Box(Modifier.align(if (icon != null) Alignment.CenterHorizontally else Alignment.Start).padding(bottom = 16.dp)) {
+                            ProvideTextStyle(MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface)) { title() }
+                        }
+                        if (text != null) Box(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) {
+                            ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)) { text() }
+                        }
+                        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            dismissButton?.invoke()
+                            confirmButton()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

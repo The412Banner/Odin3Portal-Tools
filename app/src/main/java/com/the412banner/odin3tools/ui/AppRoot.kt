@@ -1,6 +1,7 @@
 package com.the412banner.odin3tools.ui
 
 import androidx.compose.animation.AnimatedContent
+import com.the412banner.odin3tools.ui.components.AppDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -285,7 +286,7 @@ private fun WaitingBar(file: String, onOpen: () -> Unit, onStop: () -> Unit) {
 
 @Composable
 private fun HandoffDialog(h: Handoff, onOpen: () -> Unit, onHide: () -> Unit, onStop: () -> Unit) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onHide,
         icon = { Icon(Icons.Rounded.OpenInNew, null) },
         title = { Text("Run it in Settings") },

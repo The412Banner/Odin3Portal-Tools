@@ -231,7 +231,7 @@ fun RiskDialog(
     val checks = remember(title) { mutableStateListOf<Boolean>().apply { repeat(extraChecks.size + 1) { add(false) } } }
     val all = checks.all { it }
     val x = LocalExtra.current
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.Warning, null, tint = if (danger) x.err else x.warn) },
         title = { Text(title) },

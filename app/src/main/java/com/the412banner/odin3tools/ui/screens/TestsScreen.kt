@@ -1,6 +1,7 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.the412banner.odin3tools.ui.components.ProvideAppDensity
 import com.the412banner.odin3tools.ui.components.FitRow
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.Crossfade
@@ -199,7 +200,9 @@ fun TestsScreen(vm: AppViewModel, wide: Boolean) {
         val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val scope = rememberCoroutineScope()
         ModalBottomSheet(onDismissRequest = { showOptions = false }, sheetState = sheet) {
-            OptionsSheet(opts, onChange = vm::setTestOptions, onDone = { scope.launch { sheet.hide() }.invokeOnCompletion { showOptions = false } })
+            ProvideAppDensity {
+                OptionsSheet(opts, onChange = vm::setTestOptions, onDone = { scope.launch { sheet.hide() }.invokeOnCompletion { showOptions = false } })
+            }
         }
     }
 }
