@@ -88,8 +88,8 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 
 ## Credits
 - [topjohnwu](https://github.com/topjohnwu) – [Magisk](https://github.com/topjohnwu/Magisk), used by the root kit and the NPU Magisk module (not included; download the official app).
-- [yantalibal-null](https://github.com/yantalibal-null) – found that the Odin 3 NPU is only switched off by software, published the method and wrote the kernel module used by the NPU tool ([Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750)). `npu/src/` is his code, unmodified.
+- [yantalibal-null](https://github.com/yantalibal-null) – found that the Odin 3 NPU is only switched off by software, published the method and wrote the kernel module used by the NPU tool ([Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750)). `npu/src/` is their code, unmodified.
 - [Armada OS](https://github.com/armada-os) – enables the same CDSP on the Odin 3 / Odin 3 Portal under Linux ([armada](https://github.com/armada-os/armada)), which confirmed the hardware works.
 
 ## Licence
-GPL-2.0 (see `LICENSE`) for this repo's own files. `npu/src/mod.c` and `npu/src/mod_meta.S` (and the module built from them) are yantalibal-null's work from Nexagon-sm8750, included unmodified with credit; his repo does not state a licence.
+GPL-2.0 (see `LICENSE`) for this repo's own files. `npu/src/mod.c` and `npu/src/mod_meta.S` (and the module built from them) are yantalibal-null's work from Nexagon-sm8750, included unmodified with credit; their repo does not state a licence.
