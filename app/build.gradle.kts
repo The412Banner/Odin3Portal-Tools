@@ -42,7 +42,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "ROOTKIT_VERSION", "\"v1.0.0\"")
+        buildConfigField("String", "ROOTKIT_VERSION", "\"v1.1.0\"")
         buildConfigField("String", "NPU_VERSION", "\"v1.0.1\"")
     }
 

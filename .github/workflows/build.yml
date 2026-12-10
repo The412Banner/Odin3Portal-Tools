@@ -9,7 +9,7 @@ on:
         default: v1.0.1
       rootkit_version:
         description: Root kit release version
-        default: v1.0.0
+        default: v1.1.0
 permissions:
   contents: read
 jobs:
@@ -25,7 +25,7 @@ jobs:
       - name: Build and package
         env:
           NPU_VERSION: ${{ inputs.npu_version || 'v1.0.1' }}
-          ROOTKIT_VERSION: ${{ inputs.rootkit_version || 'v1.0.0' }}
+          ROOTKIT_VERSION: ${{ inputs.rootkit_version || 'v1.1.0' }}
           CLANG: clang-21
           LLD: ld.lld-21
           OBJCOPY: llvm-objcopy-21
