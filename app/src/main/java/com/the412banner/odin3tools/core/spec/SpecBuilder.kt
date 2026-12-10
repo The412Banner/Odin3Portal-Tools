@@ -75,6 +75,7 @@ object SpecBuilder {
         }
         val coreCount = clusters.sumOf { it.cpus.size }.takeIf { it > 0 }
             ?: raw.one("cpus")?.substringAfter('-')?.toIntOrNull()?.plus(1)
+            ?: api.cores.takeIf { it > 0 }
         val topGhz = clusters.maxOfOrNull { it.maxKhz }?.let { ghz(it) }
 
         /** cpu number -> core name, from the processor / CPU implementer / CPU part lines. */
@@ -240,7 +241,7 @@ object SpecBuilder {
                 .joinToString(" · "), optional = true)
             row("CPU", cpuSummary())
             clusters.forEach { c ->
-                row("CPU ${range(c.cpus)}", listOfNotNull(c.core, "${ghz(c.minKhz)}–${ghz(c.maxKhz)}", c.gov?.let { "governor $it" }).joinToString(" · "))
+                row("CPU ${range(c.cpus)}", listOfNotNull(c.core, "${"%.2f".format(Locale.US, c.minKhz / 1e6)}–${ghz(c.maxKhz)}", c.gov?.let { "governor $it" }).joinToString(" · "))
             }
             row("CPU features", cpuFeatures(), optional = true)
             row("GPU", gpuName?.let { n -> n + (gpuMhz?.let { " · up to $it MHz" } ?: "") + (gpuSteps?.let { " ($it steps)" } ?: "") })
@@ -443,7 +444,7 @@ object SpecBuilder {
                 listOfNotNull(charging, api.batLevel?.let { "$it %" }).joinToString(" · ").ifBlank { null }),
             SpecFact(FactKind.ANDROID, "Android", "Android ${raw.prop("ro.build.version.release") ?: api.release}",
                 "patch $patch", if ((patchMonths ?: 0) > 6) Mark.WARN else Mark.NONE),
-            SpecFact(FactKind.NPU, "NPU", when (npuState) { null -> if (rooted) "unknown" else "needs root"; "running" -> "running"; "offline" -> "off"; else -> npuState ?: "unknown" },
+            SpecFact(FactKind.NPU, "NPU", when (npuState) { null -> if (rooted) "unknown" else "needs root"; "running" -> "running"; "offline" -> "off"; else -> npuState },
                 if (fastrpc) "/dev/fastrpc-cdsp present" else "/dev/fastrpc-cdsp missing",
                 when (npuState) { "running" -> Mark.GOOD; null -> Mark.NONE; else -> Mark.WARN }),
             SpecFact(FactKind.ROOT, "Root", when { via == RootVia.AYN -> "AYN root"; magisk != null -> "Magisk $magisk"; rooted -> "su"; else -> "no root" },
@@ -483,7 +484,13 @@ object SpecBuilder {
     private val STEPS_RAM = listOf(1, 2, 3, 4, 6, 8, 10, 12, 16, 18, 20, 24, 32, 48, 64)
     private val STEPS_STORAGE = listOf(8L, 16L, 32L, 64L, 128L, 256L, 512L, 1024L, 2048L, 4096L)
 
-    private fun brandName(s: String): String = s.trim().let { if (it.length <= 3) it.uppercase() else it.replaceFirstChar { c -> c.uppercase() } }
+    private fun brandName(s: String): String = s.trim().let {
+        when {
+            it.length <= 3 -> it.uppercase()
+            it == it.uppercase() -> it.lowercase().replaceFirstChar { c -> c.uppercase() }
+            else -> it.replaceFirstChar { c -> c.uppercase() }
+        }
+    }
 
     private fun usbSpeed(s: String?): String? = when (s?.trim()) {
         "super-speed-plus" -> "USB 3 Gen 2 (10 Gbps)"
@@ -522,6 +529,7 @@ object SpecBuilder {
         "Battery" to Regex("(?i)^(battery|batt|bms)"),
         "Video / camera" to Regex("(?i)^(video|camera|cam)"),
         "Modem" to Regex("(?i)^(mdm|modem|qtm)"),
+        "Always-on" to Regex("(?i)^aoss"),
     )
 
     private val SOCS = mapOf(

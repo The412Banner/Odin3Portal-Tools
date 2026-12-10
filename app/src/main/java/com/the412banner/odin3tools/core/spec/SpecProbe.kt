@@ -60,6 +60,7 @@ data class ApiFacts(
     val socMaker: String? = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER else null,
     val abis32: Int = Build.SUPPORTED_32_BIT_ABIS.size,
     val kernel: String = System.getProperty("os.version") ?: "",
+    val cores: Int = Runtime.getRuntime().availableProcessors(),
     val pageSize: Long? = null,
     val glVendor: String? = null,
     val glRenderer: String? = null,
