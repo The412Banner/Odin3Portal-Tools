@@ -12,6 +12,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -97,14 +103,14 @@ fun AppCard(modifier: Modifier = Modifier, tonal: Boolean = false, border: Color
 }
 
 @Composable
-fun ToneChip(text: String, tone: Tone, icon: ImageVector? = null) {
+fun ToneChip(text: String, tone: Tone, icon: ImageVector? = null, wrap: Boolean = false) {
     val c = toneColors(tone)
     Row(
         Modifier.clip(RoundedCornerShape(8.dp)).background(c.bg).padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(14.dp), tint = c.fg); Spacer(Modifier.width(5.dp)) }
-        Text(text, color = c.fg, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = c.fg, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = if (wrap) 3 else 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -116,6 +122,7 @@ fun LeadIcon(icon: ImageVector, tone: Tone = Tone.NEUTRAL, size: Int = 40) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Banner(tone: Tone, icon: ImageVector, title: String?, text: String, modifier: Modifier = Modifier, action: (@Composable RowScope.() -> Unit)? = null) {
     val c = toneColors(tone)
@@ -126,7 +133,17 @@ fun Banner(tone: Tone, icon: ImageVector, title: String?, text: String, modifier
             Column(Modifier.weight(1f)) {
                 if (title != null) Text(title, color = c.fg, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                 Text(text, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f), fontSize = 12.5.sp, lineHeight = 18.sp)
-                if (action != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = action)
+                if (action != null) {
+                    // Tonal buttons use secondaryContainer, the same colour as an INFO banner: tint them with the banner colour.
+                    val cs = MaterialTheme.colorScheme
+                    MaterialTheme(colorScheme = cs.copy(secondaryContainer = c.fg.copy(alpha = 0.22f).compositeOver(c.bg), onSecondaryContainer = c.fg)) {
+                        FlowRow(
+                            Modifier.padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) { action() }
+                    }
+                }
             }
         }
     }
@@ -219,7 +236,9 @@ fun RiskDialog(
         icon = { Icon(Icons.Rounded.Warning, null, tint = if (danger) x.err else x.warn) },
         title = { Text(title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            val sc = rememberScrollState()
+            Box {
+            Column(Modifier.verticalScroll(sc)) {
                 body.forEach { Text(it, fontSize = 13.5.sp, lineHeight = 19.sp, modifier = Modifier.padding(bottom = 8.dp)) }
                 Surface(shape = RoundedCornerShape(12.dp), color = x.warnC, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Text(
@@ -229,6 +248,13 @@ fun RiskDialog(
                 }
                 extraChecks.forEachIndexed { i, t -> CheckLine(t, checks[i + 1]) { checks[i + 1] = it } }
                 CheckLine(OWN_RISK, checks[0]) { checks[0] = it }
+            }
+            // With a large font the tick boxes can be below the fold: show that there is more.
+            if (sc.canScrollForward) Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(44.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.surfaceContainerHigh))),
+                contentAlignment = Alignment.BottomCenter,
+            ) { Icon(Icons.Rounded.KeyboardArrowDown, "More below", tint = MaterialTheme.colorScheme.primary) }
             }
         },
         confirmButton = {

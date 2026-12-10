@@ -1,6 +1,7 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import com.the412banner.odin3tools.ui.components.FitRow
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -130,22 +131,28 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
             "The module was built for chip ${Tools.SOC_OK} with kernel ${Tools.KERNEL_OK}. This device reports ${s.soc} / ${s.kernel}. Loading it on another kernel can crash the device, so the app refuses. Check for an app update.")
 
         AppCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LeadIcon(Icons.Rounded.Bolt, if (running) Tone.OK else Tone.PRIMARY)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Turn on now", fontWeight = FontWeight.Medium)
-                    Text("Loads enable_cdsp_own.ko (checksum checked) and starts the NPU until the next restart.", fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.width(8.dp))
-                BusyButton(if (running) "On" else "Turn on", Icons.Rounded.PlayArrow, { ask = NpuAsk.ON },
-                    busy = busy == "npu-on", enabled = idle && s.rooted && !locked && !running)
+            FitRow(
+                control = {
+                    BusyButton(if (running) "On" else "Turn on", Icons.Rounded.PlayArrow, { ask = NpuAsk.ON },
+                        busy = busy == "npu-on", enabled = idle && s.rooted && !locked && !running)
+                },
+                lead = { LeadIcon(Icons.Rounded.Bolt, if (running) Tone.OK else Tone.PRIMARY) },
+            ) {
+                Text("Turn on now", fontWeight = FontWeight.Medium)
+                Text("Loads enable_cdsp_own.ko (checksum checked) and starts the NPU until the next restart.", fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LeadIcon(Icons.Rounded.RestartAlt)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+            FitRow(
+                control = {
+                    Switch(
+                        checked = s.module == ModuleState.ON,
+                        onCheckedChange = { ask = if (it) NpuAsk.MODULE_ON else NpuAsk.MODULE_OFF },
+                        enabled = idle && s.rooted && (s.module != ModuleState.NONE || !locked),
+                    )
+                },
+                controlWidth = 60.dp,
+                lead = { LeadIcon(Icons.Rounded.RestartAlt) },
+            ) {
                     Text("Start at every boot", fontWeight = FontWeight.Medium)
                     Text(
                         when (s.module) {
@@ -157,13 +164,6 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                         },
                         fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                Spacer(Modifier.width(8.dp))
-                Switch(
-                    checked = s.module == ModuleState.ON,
-                    onCheckedChange = { ask = if (it) NpuAsk.MODULE_ON else NpuAsk.MODULE_OFF },
-                    enabled = idle && s.rooted && (s.module != ModuleState.NONE || !locked),
-                )
             }
             s.moduleLog?.let { log ->
                 Spacer(Modifier.height(12.dp))

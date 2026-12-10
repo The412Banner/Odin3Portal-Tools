@@ -1,6 +1,9 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import com.the412banner.odin3tools.ui.TEXT_SIZES
+import androidx.compose.material.icons.rounded.FormatSize
+import com.the412banner.odin3tools.ui.components.FitRow
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.the412banner.odin3tools.R
@@ -62,6 +65,7 @@ import com.the412banner.odin3tools.ui.theme.LocalExtra
 @Composable
 fun AboutScreen(vm: AppViewModel, wide: Boolean) {
     val theme by vm.theme.collectAsStateWithLifecycle()
+    val textSize by vm.textSize.collectAsStateWithLifecycle()
     val check by vm.checkUpdates.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val progress by vm.updateProgress.collectAsStateWithLifecycle()
@@ -81,10 +85,13 @@ fun AboutScreen(vm: AppViewModel, wide: Boolean) {
         }
 
         AppCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LeadIcon(Icons.Rounded.SystemUpdate, Tone.PRIMARY)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+            FitRow(
+                control = {
+                    if (update is Updater.Check.Newer) BusyButton("Install", Icons.Rounded.SystemUpdate, { vm.installUpdate() }, busy = busy == "update", enabled = busy == null)
+                    else BusyButton("Check", Icons.Rounded.Refresh, { vm.checkUpdate(manual = true) }, style = "tonal")
+                },
+                lead = { LeadIcon(Icons.Rounded.SystemUpdate, Tone.PRIMARY) },
+            ) {
                     Text("Updates", fontWeight = FontWeight.Medium)
                     Text(
                         when (val u = update) {
@@ -95,34 +102,36 @@ fun AboutScreen(vm: AppViewModel, wide: Boolean) {
                         },
                         fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-                if (update is Updater.Check.Newer) BusyButton("Install", Icons.Rounded.SystemUpdate, { vm.installUpdate() }, busy = busy == "update", enabled = busy == null)
-                else BusyButton("Check", Icons.Rounded.Refresh, { vm.checkUpdate(manual = true) }, style = "tonal")
             }
             progress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(4.dp))) }
             HorizontalDivider(Modifier.padding(vertical = 10.dp), color = x.outlineV)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Check at start", fontWeight = FontWeight.Medium)
-                    Text("Only tells you; never installs by itself", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(check, vm::setCheckUpdates)
+            FitRow(control = { Switch(check, vm::setCheckUpdates) }, controlWidth = 60.dp) {
+                Text("Check at start", fontWeight = FontWeight.Medium)
+                Text("Only tells you; never installs by itself", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
         AppCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LeadIcon(Icons.Rounded.Palette)
-                Spacer(Modifier.width(12.dp))
-                Text("Theme", fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Segmented(listOf("system" to "System", "dark" to "Dark", "light" to "Light"), theme, vm::setTheme)
+            FitRow(
+                control = { Segmented(listOf("system" to "System", "dark" to "Dark", "light" to "Light"), theme, vm::setTheme) },
+                controlWidth = 190.dp,
+                lead = { LeadIcon(Icons.Rounded.Palette) },
+            ) { Text("Theme", fontWeight = FontWeight.Medium) }
+            HorizontalDivider(Modifier.padding(vertical = 10.dp), color = x.outlineV)
+            FitRow(
+                control = { Segmented(TEXT_SIZES.map { (k, v) -> k to v.first }, textSize, vm::setTextSize) },
+                controlWidth = 270.dp,
+                lead = { LeadIcon(Icons.Rounded.FormatSize) },
+            ) {
+                Text("Text size", fontWeight = FontWeight.Medium)
+                Text("The app keeps one layout on every display size; this changes only its text", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
         SectionTitle("Bundled tools")
         AppCard {
             listOf(
-                "Root kit" to "rootkit ${BuildConfig.ROOTKIT_VERSION} · run-1 … run-5",
+                "Root kit" to "rootkit ${BuildConfig.ROOTKIT_VERSION} · run-1 … run-6",
                 "NPU module" to "enable_cdsp_own.ko ${Tools.KO_SHA256.take(8)}…${Tools.KO_SHA256.takeLast(4)}",
                 "Magisk module" to "${Tools.MODULE_ID} · ${Tools.MODULE_ZIP}",
                 "Test tools" to "npu_ping · npu_check · npu_check_unsigned",

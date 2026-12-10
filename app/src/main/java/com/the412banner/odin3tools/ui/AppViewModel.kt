@@ -80,6 +80,14 @@ val RESTORE_STEP = RootStep(0, "Restore stock init_boot", "Writes your backup of
 
 enum class StepState { TODO, ACTIVE, DONE, FAILED }
 
+/** In-app text sizes: key to (label, font scale). The app ignores the system font size and display size. */
+val TEXT_SIZES = linkedMapOf(
+    "small" to ("Small" to 0.85f),
+    "normal" to ("Normal" to 1.0f),
+    "large" to ("Large" to 1.15f),
+    "larger" to ("Larger" to 1.3f),
+)
+
 enum class LogSource(val label: String, val needsRoot: Boolean) {
     KERNEL("Kernel", true), LOGCAT("Logcat", true), MODULE("NPU module", true), ROOTKIT("Root kit", false), APP("App", false)
 }
@@ -127,6 +135,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val disclaimerOk = MutableStateFlow(prefs.disclaimerAccepted >= DISCLAIMER_VERSION)
     val theme = MutableStateFlow(prefs.theme)
+    val textSize = MutableStateFlow(prefs.textSize)
+    /** Root kit step to scroll to when the Root page opens (set by Home's "Step 6"). */
+    val rootFocus = MutableStateFlow<Int?>(null)
     val checkUpdates = MutableStateFlow(prefs.checkUpdates)
     val update = MutableStateFlow<Updater.Check?>(null)
     val updateProgress = MutableStateFlow<Float?>(null)
@@ -176,6 +187,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun acceptDisclaimer() { prefs.disclaimerAccepted = DISCLAIMER_VERSION; disclaimerOk.value = true; log("disclaimer accepted") }
     fun setTheme(t: String) { prefs.theme = t; theme.value = t }
+    fun setTextSize(t: String) { prefs.textSize = t; textSize.value = t }
     fun setCheckUpdates(v: Boolean) { prefs.checkUpdates = v; checkUpdates.value = v }
 
     fun refresh() {

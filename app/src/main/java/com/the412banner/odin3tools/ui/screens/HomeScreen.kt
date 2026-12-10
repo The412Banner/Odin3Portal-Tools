@@ -1,6 +1,9 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.ui.text.style.TextOverflow
+import com.the412banner.odin3tools.ui.components.gridColumns
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -91,7 +94,7 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                         }
                     }
                     FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ToneChip(s.firmware, Tone.NEUTRAL)
+                        ToneChip(s.firmware, Tone.NEUTRAL, wrap = true)
                         if (s.firmwareTested) ToneChip("Tested firmware", Tone.OK, Icons.Rounded.Check)
                         else ToneChip("Untested firmware", Tone.WARN, Icons.Rounded.Warning)
                     }
@@ -108,11 +111,11 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 s.magiskNoPrompt && s.magiskApp != null -> Banner(Tone.INFO, Icons.Rounded.Shield, "Allow O3P Tools in Magisk",
                     "Magisk ${s.magiskApp} has no root pop-up. In Magisk tap + and pick O3P Tools. Or let root kit step 6 do it through Settings.") {
                     Button({ vm.openMagiskSuperuser() }) { Text("Open Magisk") }
-                    FilledTonalButton({ go(Screen.ROOT) }) { Text("Step 6") }
+                    FilledTonalButton({ vm.rootFocus.value = 6; go(Screen.ROOT) }) { Text("Step 6") }
                 }
                 s.magiskNoPrompt -> Banner(Tone.INFO, Icons.Rounded.Shield, "Allow O3P Tools in Magisk",
                     "Magisk runs without its app. Root kit step 6 allows O3P Tools through Settings.") {
-                    FilledTonalButton({ go(Screen.ROOT) }) { Text("Step 6") }
+                    FilledTonalButton({ vm.rootFocus.value = 6; go(Screen.ROOT) }) { Text("Step 6") }
                 }
                 s.magiskActive -> Banner(Tone.INFO, Icons.Rounded.Shield, "Magisk is running",
                     "Tap Check root, then allow O3P Tools on the Magisk pop-up.") {
@@ -147,7 +150,9 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
             TileData(Icons.Rounded.Layers, "Kernel", if (s.kernelOk) "Supported" else "Not supported", s.kernel, if (s.kernelOk) Tone.OK else Tone.ERR),
             TileData(Icons.Rounded.Security, "SELinux", s.selinux.ifBlank { "—" }, if (s.selinux.isBlank()) "needs root to read" else null, null),
         )
-        val cols = if (wide) 4 else 2
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = gridColumns(maxWidth, 175.dp, 4)
+        Column {
         tiles.chunked(cols).forEachIndexed { r, row ->
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEachIndexed { c, t ->
@@ -160,13 +165,26 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        }
+        }
 
         SectionTitle("Quick actions")
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickAction(Icons.Rounded.Bolt, "NPU", Modifier.weight(1f)) { go(Screen.NPU) }
-            QuickAction(Icons.Rounded.Science, "Run tests", Modifier.weight(1f)) { go(Screen.TESTS) }
-            QuickAction(Icons.Rounded.Terminal, "Live logs", Modifier.weight(1f)) { go(Screen.LOGS) }
-            if (wide) QuickAction(Icons.Rounded.FolderOpen, "Root kit", Modifier.weight(1f)) { go(Screen.ROOT) }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val actions = listOf<Triple<ImageVector, String, Screen>>(
+                Triple(Icons.Rounded.Bolt, "NPU", Screen.NPU),
+                Triple(Icons.Rounded.Science, "Run tests", Screen.TESTS),
+                Triple(Icons.Rounded.Terminal, "Live logs", Screen.LOGS),
+                Triple(Icons.Rounded.FolderOpen, "Root kit", Screen.ROOT),
+            )
+            val per = gridColumns(maxWidth, 104.dp, 4)
+            Column {
+                actions.chunked(per).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { (icon, label, target) -> QuickAction(icon, label, Modifier.weight(1f)) { go(target) } }
+                        repeat(per - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
 
         AppCard(tonal = true) {
@@ -190,7 +208,7 @@ private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier, on
         Column(Modifier.padding(vertical = 12.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.size(6.dp))
-            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

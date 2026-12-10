@@ -1,6 +1,9 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -95,6 +98,7 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
     val scroll = rememberScrollState()
     var confirm by remember { mutableStateOf<Confirm?>(null) }
     val states = remember(s) { vm.stepStates(s) }
+    val focus by vm.rootFocus.collectAsStateWithLifecycle()
 
     LaunchedEffect(busy) {
         if (!wide && busy?.startsWith("step") == true) scroll.animateScrollTo(scroll.maxValue)
@@ -119,8 +123,14 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
         SectionTitle("Steps")
         Column(Modifier.padding(top = 8.dp)) {
             ROOT_STEPS.forEach { step ->
-                StepItem(step, states[step.n] ?: StepState.TODO, last = step.n == ROOT_STEPS.size) {
-                    StepActions(vm, s, step, states[step.n] ?: StepState.TODO, busy) { confirm = Confirm.Step(it) }
+                val req = remember { BringIntoViewRequester() }
+                LaunchedEffect(focus) {
+                    if (focus == step.n) { delay(450); req.bringIntoView(); vm.rootFocus.value = null }
+                }
+                Box(Modifier.bringIntoViewRequester(req)) {
+                    StepItem(step, states[step.n] ?: StepState.TODO, last = step.n == ROOT_STEPS.size) {
+                        StepActions(vm, s, step, states[step.n] ?: StepState.TODO, busy) { confirm = Confirm.Step(it) }
+                    }
                 }
             }
         }

@@ -1,6 +1,7 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -79,8 +80,8 @@ fun LogsScreen(vm: AppViewModel, wide: Boolean) {
     }
 
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
-            items(LogSource.values().toList()) { ls ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+            LogSource.values().forEach { ls ->
                 val lockedSrc = ls.needsRoot && !s.rooted
                 val count = vm.logBuffers.getValue(ls).lines.size
                 FilterChip(
@@ -120,7 +121,7 @@ fun LogsScreen(vm: AppViewModel, wide: Boolean) {
                 IconButton({ vm.share(fileName(src), buf.text()) }) { Icon(Icons.Rounded.Share, "Share") }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("all" to "All", "W" to "Warnings +", "E" to "Errors").forEach { (v, l) ->
                 FilterChip(selected = level == v, onClick = { level = v }, label = { Text(l, fontSize = 12.sp) })
             }

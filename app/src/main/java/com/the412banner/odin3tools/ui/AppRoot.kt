@@ -19,6 +19,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import com.the412banner.odin3tools.ui.components.toneColors
+import com.the412banner.odin3tools.ui.components.textRoom
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -143,9 +147,15 @@ private fun MainShell(vm: AppViewModel) {
     val go: (Screen) -> Unit = { screen = it }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val wide = maxWidth >= 600.dp
+        // Side rail when the screen is wide or held sideways; two panes only when there is real room for text.
+        val rail = maxWidth >= 600.dp || maxWidth > maxHeight
+        val content = maxWidth - if (rail) 80.dp else 0.dp
+        val wide = textRoom(content) >= 560.dp
+        val tightBar = textRoom(content) < 400.dp
+        val showSub = !tightBar && LocalDensity.current.fontScale <= 1.15f
+        val shortRail = maxHeight < 480.dp
         Row(Modifier.fillMaxSize()) {
-            if (wide) AppRail(screen, go, status)
+            if (rail) AppRail(screen, go, status, shortRail)
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = MaterialTheme.colorScheme.background,
@@ -153,19 +163,19 @@ private fun MainShell(vm: AppViewModel) {
                     TopAppBar(
                         title = {
                             Column {
-                                Text(screen.title, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                Text(screen.sub, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text(screen.title, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (showSub) Text(screen.sub, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         },
                         actions = {
-                            RootChip(status)
+                            RootChip(status, iconOnly = tightBar)
                             RefreshButton(refreshing) { vm.refresh() }
-                            if (!wide) IconButton({ screen = Screen.ABOUT }) { Icon(Icons.Rounded.Info, "About") }
+                            if (!rail) IconButton({ screen = Screen.ABOUT }) { Icon(Icons.Rounded.Info, "About") }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                     )
                 },
-                bottomBar = { if (!wide) AppNavBar(screen, go, status) },
+                bottomBar = { if (!rail) AppNavBar(screen, go, status) },
                 snackbarHost = { SnackbarHost(snack) },
             ) { pad ->
                 Column(Modifier.padding(pad).fillMaxSize()) {
@@ -200,10 +210,15 @@ private fun MainShell(vm: AppViewModel) {
 }
 
 @Composable
-private fun RootChip(s: DeviceStatus) {
+private fun RootChip(s: DeviceStatus, iconOnly: Boolean) {
     if (!s.loaded) return
-    if (s.rooted) ToneChip(if (s.rootVia == RootVia.AYN) "AYN root" else "Magisk ${s.magiskVersion ?: ""}".trim(), Tone.OK, Icons.Rounded.Shield)
-    else ToneChip("Not rooted", Tone.WARN, Icons.Rounded.Lock)
+    val text = if (s.rooted) (if (s.rootVia == RootVia.AYN) "AYN root" else "Magisk ${s.magiskVersion ?: ""}".trim()) else "Not rooted"
+    val tone = if (s.rooted) Tone.OK else Tone.WARN
+    val icon = if (s.rooted) Icons.Rounded.Shield else Icons.Rounded.Lock
+    if (iconOnly) {
+        val c = toneColors(tone)
+        Box(Modifier.clip(RoundedCornerShape(8.dp)).background(c.bg).padding(6.dp)) { Icon(icon, text, Modifier.size(16.dp), tint = c.fg) }
+    } else ToneChip(text, tone, icon)
 }
 
 @Composable
@@ -220,7 +235,7 @@ private fun AppNavBar(current: Screen, go: (Screen) -> Unit, s: DeviceStatus) {
         NAV.forEach { sc ->
             NavigationBarItem(
                 selected = current == sc, onClick = { go(sc) },
-                icon = { Icon(sc.icon, sc.label) }, label = { Text(sc.label) },
+                icon = { Icon(sc.icon, sc.label) }, label = { Text(sc.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                 colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer),
             )
         }
@@ -228,23 +243,29 @@ private fun AppNavBar(current: Screen, go: (Screen) -> Unit, s: DeviceStatus) {
 }
 
 @Composable
-private fun AppRail(current: Screen, go: (Screen) -> Unit, s: DeviceStatus) {
+private fun AppRail(current: Screen, go: (Screen) -> Unit, s: DeviceStatus, short: Boolean) {
     val x = LocalExtra.current
-    NavigationRail(
-        modifier = Modifier.fillMaxHeight(),
-        containerColor = x.surf1,
-        header = {
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(com.the412banner.odin3tools.R.drawable.app_logo), "O3P Tools",
-                Modifier.padding(top = 8.dp, bottom = 10.dp).size(48.dp).clip(RoundedCornerShape(12.dp)),
-            )
-        },
-    ) {
+    val logo: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(com.the412banner.odin3tools.R.drawable.app_logo), "O3P Tools",
+            Modifier.padding(top = 8.dp, bottom = 10.dp).size(48.dp).clip(RoundedCornerShape(12.dp)),
+        )
+    }
+    NavigationRail(modifier = Modifier.fillMaxHeight(), containerColor = x.surf1, header = if (short) null else logo) {
         val colors = NavigationRailItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
-        NAV.forEach { sc -> NavigationRailItem(current == sc, { go(sc) }, { Icon(sc.icon, sc.label) }, label = { Text(sc.label) }, colors = colors) }
-        Spacer(Modifier.weight(1f))
-        NavigationRailItem(current == Screen.ABOUT, { go(Screen.ABOUT) }, { Icon(Screen.ABOUT.icon, "About") }, label = { Text("About") }, colors = colors)
-        Spacer(Modifier.height(8.dp))
+        val label: @Composable (String) -> Unit = { Text(it, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+        if (short) {
+            // Low screen (large display size held sideways): the items scroll instead of being cut off.
+            Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                NAV.forEach { sc -> NavigationRailItem(current == sc, { go(sc) }, { Icon(sc.icon, sc.label) }, label = { label(sc.label) }, colors = colors) }
+                NavigationRailItem(current == Screen.ABOUT, { go(Screen.ABOUT) }, { Icon(Screen.ABOUT.icon, "About") }, label = { label("About") }, colors = colors)
+            }
+        } else {
+            NAV.forEach { sc -> NavigationRailItem(current == sc, { go(sc) }, { Icon(sc.icon, sc.label) }, label = { label(sc.label) }, colors = colors) }
+            Spacer(Modifier.weight(1f))
+            NavigationRailItem(current == Screen.ABOUT, { go(Screen.ABOUT) }, { Icon(Screen.ABOUT.icon, "About") }, label = { label("About") }, colors = colors)
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }
 

@@ -7,6 +7,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -29,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -77,3 +81,38 @@ fun Segmented(options: List<Pair<String, String>>, selected: String, onSelect: (
         }
     }
 }
+
+/** Width left for text: a narrow screen and a large font size both make it smaller. */
+@Composable
+fun textRoom(width: Dp): Dp = width / LocalDensity.current.fontScale.coerceAtLeast(1f)
+
+/**
+ * Text (with an optional leading icon) and a control on the right. When the text would be squeezed (narrow
+ * screen, large display size or large font), the control moves under the text instead.
+ */
+@Composable
+fun FitRow(
+    control: @Composable () -> Unit,
+    controlWidth: Dp = 112.dp,
+    lead: (@Composable () -> Unit)? = null,
+    text: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val leadW = if (lead != null) 52.dp else 0.dp
+        val stacked = textRoom(maxWidth) - leadW - controlWidth < 170.dp
+        Row(verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically) {
+            if (lead != null) { lead(); Spacer(Modifier.width(12.dp)) }
+            if (stacked) {
+                Column(Modifier.weight(1f)) { text(); Spacer(Modifier.height(8.dp)); control() }
+            } else {
+                Column(Modifier.weight(1f)) { text() }
+                Spacer(Modifier.width(8.dp))
+                control()
+            }
+        }
+    }
+}
+
+/** Columns for a grid of cards at least [minCell] wide (counted in text room), between 1 and [max]. */
+@Composable
+fun gridColumns(width: Dp, minCell: Dp, max: Int): Int = (textRoom(width) / minCell).toInt().coerceIn(1, max)

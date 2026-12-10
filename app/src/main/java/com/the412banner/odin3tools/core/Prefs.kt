@@ -27,6 +27,11 @@ class Prefs(ctx: Context) {
         get() = p.getString("theme", "system") ?: "system"
         set(v) = p.edit().putString("theme", v).apply()
 
+    /** In-app text size key (see TEXT_SIZES); the system font size is not used. */
+    var textSize: String
+        get() = p.getString("text_size", "normal") ?: "normal"
+        set(v) = p.edit().putString("text_size", v).apply()
+
     var checkUpdates: Boolean
         get() = p.getBoolean("check_updates", true)
         set(v) = p.edit().putBoolean("check_updates", v).apply()

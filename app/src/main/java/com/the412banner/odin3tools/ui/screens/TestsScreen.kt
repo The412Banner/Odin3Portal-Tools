@@ -1,6 +1,8 @@
 package com.the412banner.odin3tools.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import com.the412banner.odin3tools.ui.components.FitRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -120,11 +122,10 @@ fun TestsScreen(vm: AppViewModel, wide: Boolean) {
                 }
                 IconButton({ showOptions = true }) { Icon(Icons.Rounded.Tune, "Test options") }
             }
-            Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 BusyButton("Run selected", Icons.Rounded.PlayArrow, { if (acked) vm.runTests() else askRun = true },
                     busy = running, enabled = busy == null && runnable.isNotEmpty())
-                Spacer(Modifier.width(8.dp))
-                TextButton({ vm.selectAllTests() }, enabled = busy == null) { Text("Select all") }
+                TextButton({ vm.selectAllTests() }, enabled = busy == null) { Text("Select all", maxLines = 1) }
             }
             val p by animateFloatAsState(progress, tween(350), label = "p")
             AnimatedVisibility(running, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -278,11 +279,10 @@ private fun OptionsSheet(o: TestOptions, onChange: (TestOptions) -> Unit, onDone
 
 @Composable
 private fun OptRow(title: String, sub: String?, control: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+    Box(Modifier.padding(vertical = 10.dp)) {
+        FitRow(control = control, controlWidth = 190.dp) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             if (sub != null) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        control()
     }
 }
