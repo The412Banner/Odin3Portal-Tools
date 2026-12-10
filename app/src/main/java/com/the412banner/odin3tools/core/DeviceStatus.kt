@@ -15,6 +15,7 @@ data class DeviceStatus(
     val firmware: String = Build.DISPLAY,
     val kernel: String = System.getProperty("os.version") ?: "",
     val rooted: Boolean = false,
+    val rootVia: RootVia = RootVia.NONE,
     val magiskActive: Boolean = false,
     val magiskAppCode: Long? = null,
     val magiskVersion: String? = null,
@@ -66,7 +67,8 @@ object StatusLoader {
 
         DeviceStatus(
             rooted = root,
-            magiskActive = root || Magisk.active(),
+            rootVia = Shell.via,
+            magiskActive = magisk != null || Magisk.active(),
             magiskAppCode = Magisk.versionCode(ctx),
             magiskVersion = magisk,
             magiskApp = magiskApp,

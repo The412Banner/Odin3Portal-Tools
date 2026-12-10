@@ -86,6 +86,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.the412banner.odin3tools.core.DeviceStatus
+import com.the412banner.odin3tools.core.RootVia
 import com.the412banner.odin3tools.ui.components.CheckLine
 import com.the412banner.odin3tools.ui.components.ToneChip
 import com.the412banner.odin3tools.ui.components.Tone
@@ -201,7 +202,7 @@ private fun MainShell(vm: AppViewModel) {
 @Composable
 private fun RootChip(s: DeviceStatus) {
     if (!s.loaded) return
-    if (s.rooted) ToneChip("Magisk ${s.magiskVersion ?: ""}".trim(), Tone.OK, Icons.Rounded.Shield)
+    if (s.rooted) ToneChip(if (s.rootVia == RootVia.AYN) "AYN root" else "Magisk ${s.magiskVersion ?: ""}".trim(), Tone.OK, Icons.Rounded.Shield)
     else ToneChip("Not rooted", Tone.WARN, Icons.Rounded.Lock)
 }
 

@@ -157,6 +157,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 delay(120)
             }
         }
+        Shell.init(ctx)
         viewModelScope.launch {
             withContext(Dispatchers.IO) { runCatching { Tools.extract(ctx) }.onFailure { appLog.add("tool files: ${it.message}", Kind.ERROR, 'E', "app") } }
             appLog.add("app ${BuildConfig.VERSION_NAME} start, tools rootkit ${BuildConfig.ROOTKIT_VERSION} / npu ${BuildConfig.NPU_VERSION}", tag = "app")
@@ -185,7 +186,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 autoDetailsTried = true
                 readDetails()
             }
-            log("status: root=${if (s.rooted) "Magisk ${s.magiskVersion}" else "no"}, npu=${s.npu.name.lowercase()}, module=${s.module.name.lowercase()}, file access=${s.fileAccess}")
+            log("status: root=${s.rootVia.label}${s.magiskVersion?.let { " (Magisk $it)" } ?: ""}, npu=${s.npu.name.lowercase()}, module=${s.module.name.lowercase()}, file access=${s.fileAccess}")
         }
     }
 
@@ -210,14 +211,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stepStates(s: DeviceStatus): Map<Int, StepState> {
         val k = s.kit
-        val rooted = s.rooted || s.magiskActive || k.rootCheckMagisk
+        val rooted = s.magiskActive || k.rootCheckMagisk
         val done = mapOf(
             1 to (k.deviceInfo || rooted),
             2 to (k.backup || rooted),
             3 to (k.patched != null || rooted),
             4 to (k.flashResult?.startsWith("RESULT: OK") == true || rooted),
             5 to rooted,
-            6 to s.rooted,
+            6 to (rooted && s.rooted),
         )
         var activeSet = false
         return (1..6).associateWith { n ->
@@ -372,7 +373,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ok = Shell.checkRoot()
         val s = status.value
         when {
-            ok -> snack("Root granted")
+            ok -> snack("Root: ${Shell.via.label}")
             Magisk.active() && (Magisk.versionCode(ctx) ?: 0L) >= Magisk.NO_PROMPT_CODE -> openMagiskSuperuser()
             Magisk.active() -> snack("No root: allow O3P Tools on the Magisk pop-up")
             else -> snack(if (s.magiskApp != null) "Magisk is not running yet: finish the root kit" else "Not rooted: use the root kit")

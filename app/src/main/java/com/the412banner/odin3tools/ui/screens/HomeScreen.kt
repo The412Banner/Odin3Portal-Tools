@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.the412banner.odin3tools.core.ModuleState
 import com.the412banner.odin3tools.core.NpuState
+import com.the412banner.odin3tools.core.RootVia
 import com.the412banner.odin3tools.core.Tools
 import com.the412banner.odin3tools.ui.AppViewModel
 import com.the412banner.odin3tools.ui.Screen
@@ -130,8 +131,8 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
 
         SectionTitle("Status")
         val tiles = listOf(
-            TileData(Icons.Rounded.Shield, "Root", if (s.rooted) "Magisk ${s.magiskVersion ?: ""}" else "Not rooted",
-                if (s.rooted) "su granted to this app" else if (s.magiskNoPrompt) "allow O3P Tools in Magisk" else if (s.magiskActive) "tap Check root" else if (s.magiskApp != null) "Magisk app ${s.magiskApp}" else "root kit available",
+            TileData(Icons.Rounded.Shield, "Root", if (s.rootVia == RootVia.AYN) "AYN root" else if (s.rooted) "Magisk ${s.magiskVersion ?: ""}" else "Not rooted",
+                if (s.rootVia == RootVia.AYN) "built-in service, no Magisk needed" else if (s.rooted) "su granted to this app" else if (s.magiskNoPrompt) "allow O3P Tools in Magisk" else if (s.magiskActive) "tap Check root" else if (s.magiskApp != null) "Magisk app ${s.magiskApp}" else "root kit available",
                 if (s.rooted) Tone.OK else Tone.WARN),
             TileData(Icons.Rounded.Memory, "NPU", when (s.npu) { NpuState.RUNNING -> "Running"; NpuState.OFF -> "Off"; NpuState.ABSENT -> "Not found"; NpuState.UNKNOWN -> "Unknown" },
                 if (s.npu == NpuState.UNKNOWN && !s.rooted) "needs root to read" else Tools.CDSP_NAME.substringAfter('.'),

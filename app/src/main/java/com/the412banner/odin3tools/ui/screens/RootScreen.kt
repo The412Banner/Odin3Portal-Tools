@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.the412banner.odin3tools.core.DeviceStatus
 import com.the412banner.odin3tools.core.Magisk
+import com.the412banner.odin3tools.core.RootVia
 import com.the412banner.odin3tools.ui.AppViewModel
 import com.the412banner.odin3tools.ui.RESTORE_STEP
 import com.the412banner.odin3tools.ui.ROOT_STEPS
@@ -77,6 +78,8 @@ import com.the412banner.odin3tools.ui.components.Tone
 import com.the412banner.odin3tools.ui.components.ToneChip
 import com.the412banner.odin3tools.ui.components.TwoPane
 import com.the412banner.odin3tools.ui.theme.LocalExtra
+
+private fun via(s: DeviceStatus) = when (s.rootVia) { RootVia.MAGISK -> "su"; RootVia.AYN -> "AYN root"; RootVia.NONE -> "Settings" }
 
 /** Which warning to show before a root kit action. */
 private sealed class Confirm {
@@ -99,11 +102,14 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
     LaunchedEffect(Unit) { vm.loadMagiskRelease() }
 
     TwoPane(wide, scroll, left = {
-        if (s.rooted) {
+        if (s.rooted && s.magiskActive) {
             Banner(Tone.OK, Icons.Rounded.CheckCircle, "Rooted with Magisk ${s.magiskVersion ?: ""}",
-                "All steps are done. You can still run the checks again, or put stock init_boot back under Undo.")
+                "All steps are done. You can still run the checks again, or put stock init_boot back under Undo." +
+                    if (s.rootVia == RootVia.AYN) " O3P Tools uses AYN's built-in root, so allowing it in Magisk is optional." else "")
         } else {
-            if (!s.fileAccess) Banner(Tone.WARN, Icons.Rounded.FolderOpen, "Allow file access",
+            if (s.rootVia == RootVia.AYN) Banner(Tone.OK, Icons.Rounded.CheckCircle, "Root through AYN's built-in service",
+                "The steps run straight from the app, no Settings needed. Magisk is still needed for things like NPU at boot.")
+            if (!s.fileAccess && !s.rooted) Banner(Tone.WARN, Icons.Rounded.FolderOpen, "Allow file access",
                 "Without root the app puts the scripts in Download and reads their results there. Android asks for \"All files access\" once.") {
                 androidx.compose.material3.FilledTonalButton({ vm.requestFileAccess() }) { Text("Allow") }
             }
@@ -127,7 +133,7 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
                 Column(Modifier.weight(1f)) {
                     Text(RESTORE_STEP.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                     Text(RESTORE_STEP.desc, fontSize = 12.5.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    MonoText("${if (s.rooted) "su" else "Settings"} → ${RESTORE_STEP.launcher} · result: Download/${RESTORE_STEP.result}", Modifier.padding(top = 6.dp))
+                    MonoText("${via(s)} → ${RESTORE_STEP.launcher} · result: Download/${RESTORE_STEP.result}", Modifier.padding(top = 6.dp))
                     s.kit.restoreResult?.let { MonoText(it, Modifier.padding(top = 4.dp), color = if (it.startsWith("RESULT: OK")) x.ok else x.err) }
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BusyButton("Restore stock", Icons.Rounded.RestartAlt, { confirm = Confirm.Step(RESTORE_STEP) },
@@ -160,7 +166,7 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
 
 @Composable
 private fun StepRiskDialog(step: RootStep, s: DeviceStatus, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val how = if (s.rooted) "The app runs ${step.base}.sh as root through Magisk." else
+    val how = if (s.rooted) "The app runs ${step.base}.sh as root through ${s.rootVia.label}." else
         "The app copies ${step.launcher} to Download and opens Settings, where you pick it in Run script as Root. It then runs as root."
     val slot = s.slotLetter
     when (step.n) {
@@ -321,7 +327,7 @@ private fun StepActions(vm: AppViewModel, s: DeviceStatus, step: RootStep, state
             }
         }
         else -> {
-            MonoText("${if (s.rooted) "su" else "Settings"} → ${step.launcher} · result: Download/${step.result}", Modifier.padding(top = 6.dp))
+            MonoText("${via(s)} → ${step.launcher} · result: Download/${step.result}", Modifier.padding(top = 6.dp))
             if (step.n == 4) s.kit.flashResult?.let { MonoText(it, Modifier.padding(top = 4.dp), color = if (it.startsWith("RESULT: OK")) x.ok else x.err) }
             if (step.n == 6) s.kit.allowResult?.let { MonoText(it, Modifier.padding(top = 4.dp), color = if (it.startsWith("RESULT: OK")) x.ok else x.err) }
             val canRun = idle && (s.rooted || s.fileAccess)
