@@ -583,7 +583,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 r.ok to r.lines
             }
             "kmsg" -> {
-                val r = Shell.su("dmesg | grep -i cdsp | grep -i -E 'crash|fatal|fail|error' | grep -v 'avc:' | tail -n 10")
+                val r = Shell.su("dmesg | grep -i cdsp | grep -i -E 'crash|fatal|fail|error' | grep -v 'avc:' | grep -v -E 'Direct firmware load for .* failed with error -2' | tail -n 10")
                 val bad = r.lines
                 bad.isEmpty() to (if (bad.isEmpty()) listOf("no CDSP errors in the kernel log") else bad)
             }

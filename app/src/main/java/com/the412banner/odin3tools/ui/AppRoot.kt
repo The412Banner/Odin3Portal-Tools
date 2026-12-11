@@ -380,7 +380,7 @@ private fun DisclaimerScreen(onAccept: () -> Unit) {
             }
             Text("Before you start", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "These tools root the AYN Odin 3 Portal and turn on its NPU. Read this first.",
+                "These tools root the AYN Odin 3 Portal and Odin 3 and turn on the NPU. Read this first.",
                 fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Surface(shape = RoundedCornerShape(16.dp), color = x.surf1, modifier = Modifier.fillMaxWidth()) {

@@ -93,7 +93,7 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                         LeadIcon(Icons.Rounded.VideogameAsset, Tone.PRIMARY, 48)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(if (s.isOdinPortal) "AYN Odin 3 Portal" else s.model, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                            Text(s.deviceName, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                             Text("${s.soc.ifBlank { "?" }} · kernel ${s.kernel.substringBefore('-')}", fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -112,8 +112,8 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 Button({ vm.updatePrompt.value = u.release }) { Text("Update") }
             }
         }
-        if (s.loaded && !s.isOdinPortal) Banner(Tone.WARN, Icons.Rounded.Warning, "Not an Odin 3 Portal",
-            "These tools were made and tested on the AYN Odin 3 Portal. On ${s.model} the NPU tool stays locked unless the chip and kernel match.")
+        if (s.loaded && !s.isKnownDevice) Banner(Tone.WARN, Icons.Rounded.Warning, "Not an Odin 3",
+            "These tools were made for the AYN Odin 3 Portal and Odin 3. On ${s.model} the NPU tool stays locked unless the chip and kernel match.")
         if (s.loaded && !s.kernelOk) Banner(Tone.ERR, Icons.Rounded.Warning, "Kernel not supported",
             "Kernel ${s.kernel} is not the tested ${Tools.KERNEL_OK}. The NPU tool is locked and the start-at-boot module skips loading.")
         if (s.loaded && !s.rooted) {

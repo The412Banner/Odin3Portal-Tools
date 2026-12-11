@@ -136,7 +136,7 @@ fun AboutScreen(vm: AppViewModel, wide: Boolean) {
                 "Magisk module" to "${Tools.MODULE_ID} · ${Tools.MODULE_ZIP}",
                 "Test tools" to "npu_ping · npu_check · npu_check_unsigned",
                 "Magisk app" to "downloaded from GitHub (topjohnwu), tested with ${Magisk.TESTED}",
-                "Tested on" to "${Tools.FIRMWARE_TESTED} · ${Tools.KERNEL_OK}",
+                "Tested on" to "${Tools.FIRMWARE_TESTED} · ${Tools.FIRMWARE_TESTED_ODIN3} (by a user) · ${Tools.KERNEL_OK}",
             ).forEach { (k, v) ->
                 Row(Modifier.padding(vertical = 4.dp)) {
                     Text(k, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
