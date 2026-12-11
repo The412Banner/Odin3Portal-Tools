@@ -24,10 +24,10 @@ import com.the412banner.odin3tools.ui.theme.OdinTheme
 
 /**
  * The app draws at one fixed size on every device setting: the short screen side is always [DESIGN_SHORT_DP]
- * (the Odin 3 Portal at 345 dpi: 1080 px / 2.156), whatever display size or font size the system uses.
+ * (12 % more compact than the Odin 3 Portal at 345 dpi, which is 501 dp), whatever display size or font size the system uses.
  * Text size is the app's own setting (About), limited to sizes the layout was checked with.
  */
-private const val DESIGN_SHORT_DP = 501f
+private const val DESIGN_SHORT_DP = 570f
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()

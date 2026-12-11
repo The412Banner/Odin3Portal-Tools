@@ -36,7 +36,7 @@ O3P Tools puts the root kit, the NPU tool and some extra tools into one Android 
 
 **Root without Magisk.** AYN's root service (`pservice`, the one behind *Run script as Root*) answers any app and does not check who is asking. When Magisk has not allowed O3P Tools, the app uses that service for root, so it works on a stock Odin too. This also means any app on the device can get root this way; AYN may close it in a firmware update, and the app then falls back to Magisk.
 
-The app keeps one layout size on every display size and font size setting (the Odin at 345 dpi); text size can be changed under About.
+The app keeps one compact layout size on every display size and font size setting; text size can be changed under About.
 
 ## Tested device
 
