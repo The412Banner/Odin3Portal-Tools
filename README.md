@@ -16,13 +16,13 @@ Everything a read-only root scan of the Odin 3 Portal found: chip, CPU, GPU, mem
 |---|---|---|---|
 | [Root kit](root/) | [`rootkit-v1.1.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/rootkit-v1.1.0) | Roots the Odin with Magisk using AYN's built-in *Run script as Root*: backs up the boot partitions, flashes a Magisk-patched init_boot to the active slot after checks, restores stock. | Nothing but the device and the official Magisk app |
 | [NPU](npu/) | [`npu-v1.0.1`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.1) | Turns on the Hexagon NPU (CDSP): Magisk module for every start, or a *Run script as Root* script until the next restart, plus a check script that writes NPU on/off to a file. | Root (Magisk) or *Run script as Root* |
-| [O3P Tools app](#o3p-tools-app) | [`app-v1.0.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.0.0) | Android app for all of the above: root status, root kit steps, NPU on/off and checks, live temperatures and clocks with a game log, a spec sheet made on the device, and boot backups. | Nothing for the status pages; root for the rest (it can use AYN's built-in root, see below) |
+| [O3P Tools app](#o3p-tools-app) | [`app-v1.1.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.1.0) | Android app for all of the above: root status, root kit steps, NPU on/off and checks, live temperatures and clocks with a game log, a spec sheet made on the device, and boot backups. | Nothing for the status pages; root for the rest (it can use AYN's built-in root, see below) |
 
 Each release has step-by-step directions, and every zip contains a `README-FIRST.txt`. Release tags are `<tool>-v<version>`.
 
 ## O3P Tools app
 
-O3P Tools puts the root kit, the NPU tool and some extra tools into one Android app. Install the APK from the [latest app release](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.0.0); later versions show up in the app itself (Update available).
+O3P Tools puts the root kit, the NPU tool and some extra tools into one Android app. Install the APK from the [latest app release](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.1.0); later versions show up in the app itself (Update available).
 
 <p align="center"><img src="assets/o3p-tools.png" alt="O3P Tools" width="200"></p>
 
@@ -47,6 +47,10 @@ The app keeps one compact layout size on every display size and font size settin
 | Kernel | **6.6.87-android15-8-maybe-dirty-4k** (GKI) |
 | Firmware | Odin3Portal_V1.0.0.259_20261202 (Android 15) |
 | Bootloader | reports unlocked (orange) from the factory |
+
+**Also confirmed on the regular AYN Odin 3** (`ro.product.model` = `Odin3`, same chip and kernel, firmware Odin3_V1.0.0.187_20260616): root kit v1.1.0, the NPU module and the app's checks, reported by [ric20527](https://github.com/ric20527) in [#2](https://github.com/The412Banner/Odin3Portal-Tools/issues/2). The app recognises this model since v1.1.0. We do not own this device.
+
+**Known issue: float AI models give wrong results on the NPU.** With the NPU turned on by this tool, quantized (int8) models run correctly, but float models return NaN or garbage (found by ric20527 with Qualcomm's `qnn-net-run`, see #2; we see the same kind of wrong output on the Portal with llama.cpp's Hexagon backend). The same chip is reported to run float correctly under Linux, so this looks like a gap in how the NPU is brought up on Android, not a chip fault. The cause is not found yet.
 
 The tools were tested on this firmware only. The NPU tool checks the chip and the exact kernel and does nothing anywhere else. After an AYN firmware update, check the release notes before using a tool again.
 
@@ -89,6 +93,7 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 ## Credits
 - [topjohnwu](https://github.com/topjohnwu) – [Magisk](https://github.com/topjohnwu/Magisk), used by the root kit and the NPU Magisk module (not included; download the official app).
 - [yantalibal-null](https://github.com/yantalibal-null) – found that the Odin 3 NPU is only switched off by software, published the method and wrote the kernel module used by the NPU tool ([Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750)). `npu/src/` is their code, unmodified.
+- [ric20527](https://github.com/ric20527) – tested the root kit, the NPU module and the app on the regular Odin 3 and found the float-model problem ([#2](https://github.com/The412Banner/Odin3Portal-Tools/issues/2)).
 - [Armada OS](https://github.com/armada-os) – enables the same CDSP on the Odin 3 / Odin 3 Portal under Linux ([armada](https://github.com/armada-os/armada)), which confirmed the hardware works.
 
 ## Licence
