@@ -1,0 +1,81 @@
+name: Build NPU module (Odin 2 Portal)
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/odin2-npu]
+    paths: ['npu-odin2/**', '.github/workflows/build-npu-odin2.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      ACK_TAG: android13-5.15-2023-11_r1   # SUBLEVEL 123 = the Odin 2 Portal kernel 5.15.123-android13-8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools (clang 14, the device kernel was built with Android clang 14.0.7)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libelf-dev libssl-dev dwarves clang-14 lld-14 llvm-14
+          echo "/usr/lib/llvm-14/bin" >> "$GITHUB_PATH"
+      - name: Fetch Android common kernel ${{ env.ACK_TAG }}
+        run: git clone --depth 1 --branch "$ACK_TAG" https://android.googlesource.com/kernel/common ksrc
+      - name: Configure with the device's own config
+        working-directory: ksrc
+        run: |
+          clang --version | head -1
+          grep -m1 '^SUBLEVEL' Makefile
+          cp ../npu-odin2/device.config .config
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+          scripts/config --disable TRIM_UNUSED_KSYMS
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+          for o in CFI_CLANG LTO_CLANG_THIN SHADOW_CALL_STACK KASAN_HW_TAGS MODVERSIONS STACKPROTECTOR_STRONG; do
+            grep -q "^CONFIG_$o=y" .config || { echo "::error::CONFIG_$o lost"; exit 1; }
+          done
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 modules_prepare -j"$(nproc)"
+      - name: Module.symvers from the device's CRCs
+        run: |
+          python3 - <<'PY'
+          import json
+          crcs = json.load(open("npu-odin2/device_crcs.json"))
+          with open("ksrc/Module.symvers", "w") as f:
+              for sym, crc in sorted(crcs.items()):
+                  f.write(f"0x{int(crc, 16):08x}\t{sym}\tvmlinux\tEXPORT_SYMBOL\t\n")
+          PY
+      - name: Build the module
+        run: |
+          make -C ksrc ARCH=arm64 LLVM=1 LLVM_IAS=1 M="$PWD/npu-odin2/src" modules
+          ls -l npu-odin2/src/npu_enable.ko
+          llvm-readelf -p .modinfo npu-odin2/src/npu_enable.ko
+          llvm-readelf -S npu-odin2/src/npu_enable.ko | grep -E "cfi|scs|__versions|init.text"
+          llvm-objdump -d -r --no-show-raw-insn npu-odin2/src/npu_enable.ko | head -120
+      - name: Check every import against the device
+        run: |
+          python3 - <<'PY'
+          import json, struct, subprocess
+          ko = "npu-odin2/src/npu_enable.ko"
+          crcs = json.load(open("npu-odin2/device_crcs.json"))
+          subprocess.run(["llvm-objcopy", "-O", "binary", "--only-section=__versions", ko, "ver.bin"], check=True)
+          d = open("ver.bin", "rb").read()
+          bad = 0
+          for i in range(0, len(d), 64):
+              crc = struct.unpack("<Q", d[i:i+8])[0]
+              name = d[i+8:i+64].split(b"\0")[0].decode()
+              want = int(crcs.get(name, "0x0"), 16)
+              ok = crc == want
+              bad += not ok
+              print(("OK  " if ok else "BAD ") + f"{name} 0x{crc:08x} device 0x{want:08x}")
+          und = subprocess.run(["llvm-nm", "-u", ko], capture_output=True, text=True, check=True).stdout.split()
+          und = sorted(s for s in und if s != "U")
+          print("undefined:", und)
+          missing = [s for s in und if s not in crcs]
+          if missing:
+              print("not known on the device:", missing)
+              bad += 1
+          raise SystemExit(1 if bad else 0)
+          PY
+          sha256sum npu-odin2/src/npu_enable.ko
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npu-odin2-module
+          path: npu-odin2/src/npu_enable.ko
