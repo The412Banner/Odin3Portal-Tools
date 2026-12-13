@@ -15,14 +15,14 @@ Everything a read-only root scan of the Odin 3 Portal found: chip, CPU, GPU, mem
 | Tool | Release | What it does | Needs |
 |---|---|---|---|
 | [Root kit](root/) | [`rootkit-v1.1.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/rootkit-v1.1.0) | Roots the Odin with Magisk using AYN's built-in *Run script as Root*: backs up the boot partitions, flashes a Magisk-patched init_boot to the active slot after checks, restores stock. | Nothing but the device and the official Magisk app |
-| [NPU](npu/) | [`npu-v1.0.1`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.1) | Turns on the Hexagon NPU (CDSP): Magisk module for every start, or a *Run script as Root* script until the next restart, plus a check script that writes NPU on/off to a file. | Root (Magisk) or *Run script as Root* |
-| [O3P Tools app](#o3p-tools-app) | [`app-v1.3.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.3.0) | Android app for all of the above: root status, root kit steps, NPU on/off and checks, live temperatures and clocks with a game log, a spec sheet made on the device, and boot backups. | Nothing for the status pages; root for the rest (it can use AYN's built-in root, see below) |
+| [NPU](npu/) | [`npu-v1.0.1`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.1) | Turns on the Hexagon NPU (CDSP) on the Odin 3 / Odin 3 Portal, and on the Odin 2 Portal with [`npu-odin2/`](npu-odin2/) (app 1.4.0+): Magisk module for every start, or a *Run script as Root* script until the next restart, plus a check script that writes NPU on/off to a file. | Root (Magisk) or *Run script as Root* |
+| [O3P Tools app](#o3p-tools-app) | [`app-v1.4.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.4.0) | Android app for all of the above: root status, root kit steps, NPU on/off and checks, live temperatures and clocks with a game log, a spec sheet made on the device, and boot backups. | Nothing for the status pages; root for the rest (it can use AYN's built-in root, see below) |
 
 Each release has step-by-step directions, and every zip contains a `README-FIRST.txt`. Release tags are `<tool>-v<version>`.
 
 ## O3P Tools app
 
-O3P Tools puts the root kit, the NPU tool and some extra tools into one Android app. Install the APK from the [latest app release](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.3.0); later versions show up in the app itself (Update available).
+O3P Tools puts the root kit, the NPU tool and some extra tools into one Android app. Install the APK from the [latest app release](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.4.0); later versions show up in the app itself (Update available).
 
 <p align="center"><img src="assets/o3p-tools.png" alt="O3P Tools" width="200"></p>
 
@@ -102,6 +102,7 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 | `app/` | the O3P Tools Android app (Kotlin, Jetpack Compose); `.github/workflows/build-app.yml` builds it |
 | `root/` | root kit: `run-1` … `run-6` launchers, `RetroidRoot/tools/`, directions |
 | `npu/` | NPU tool: module source, tested prebuilt files, Magisk module, Settings script, test tools |
+| `npu-odin2/` | NPU tool for the Odin 2 Portal: own module source + build config, tested module, Magisk module `o2pnpu`, Settings scripts ([details](npu-odin2/README.md)) |
 | `docs/` | the spec sheet web page (GitHub Pages) |
 | `package.sh` | builds every release zip; files that were tested on the device are checked against their recorded checksums (`npu/TESTED.sha256`) |
 | `.github/workflows/build.yml` | GitHub Actions: runs `package.sh` (and rebuilds the NPU module from source with clang 21.1.8 to check it is byte-identical), uploads the zips |
