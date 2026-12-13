@@ -12,6 +12,8 @@ object Tools {
     const val FIRMWARE_TESTED = "Odin3Portal_V1.0.0.259_20261202"
     /** Regular Odin 3 firmware a user tested the root kit and NPU module on (issue #2). */
     const val FIRMWARE_TESTED_ODIN3 = "Odin3_V1.0.0.187_20260616"
+    /** Odin 2 Portal firmwares the root kit and the firmware update help were tested on (real AYN update .130 -> .338, 2026-12-12). */
+    val FIRMWARE_TESTED_ODIN2P = listOf("Odin2Portal_V1.0.0.130_20250312", "Odin2Portal_V1.0.0.338_20260319")
     const val KO_SHA256 = "a06279d165713227cb8ee0e36967ccb83309278d814de34979953e5253815c1c"
     const val MODULE_ID = "odinnpu"
     const val MODULE_ZIP = "odinnpu-magisk-v1.0.0.zip"

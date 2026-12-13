@@ -50,6 +50,8 @@ The app keeps one compact layout size on every display size and font size settin
 
 **Also confirmed on the regular AYN Odin 3** (`ro.product.model` = `Odin3`, same chip and kernel, firmware Odin3_V1.0.0.187_20260616): root kit v1.1.0, the NPU module and the app's checks, reported by [ric20527](https://github.com/ric20527) in [#2](https://github.com/The412Banner/Odin3Portal-Tools/issues/2). The app recognises this model since v1.1.0. We do not own this device.
 
+**Also tested on the AYN Odin 2 Portal** (`ro.product.model` = `Odin2 Portal`, chip QCS8550, kernel 5.15): the root kit and the firmware update help, end to end on 2026-12-12: an AYN update from Odin2Portal_V1.0.0.130_20250312 to Odin2Portal_V1.0.0.338_20260319, then rooted again with the app. The NPU tool is made for the Odin 3 chip and stays locked there.
+
 **Known issue: float AI models give wrong results on the NPU.** With the NPU turned on by this tool, quantized (int8) models run correctly, but float models return NaN or garbage (found by ric20527 with Qualcomm's `qnn-net-run`, see #2; we see the same kind of wrong output on the Portal with llama.cpp's Hexagon backend). The same chip is reported to run float correctly under Linux, so this looks like a gap in how the NPU is brought up on Android, not a chip fault. The cause is not found yet.
 
 The tools were tested on this firmware only. The NPU tool checks the chip and the exact kernel and does nothing anywhere else. After an AYN firmware update, check the release notes before using a tool again.
@@ -64,7 +66,9 @@ Since v1.2.0 the app does this for you: *Root kit > Firmware update* has **Prepa
 2. Restart (root is gone now) and install the AYN update.
 3. To root again, first move the old files aside: the folder `Download/RetroidRoot/boot-backup` and the old `Download/magisk_patched-*.img` (step 2 never replaces an existing backup, and step 4 stops if the partition does not match it). Then start from step 1. Never flash a patched file from older firmware.
 
-The NPU module checks the kernel at every start and does not load on a new firmware. We have not had an AYN update on a rooted Odin yet, so these steps are not tested end to end.
+The NPU module checks the kernel at every start and does not load on a new firmware.
+
+Tested end to end on an Odin 2 Portal (V1.0.0.130 to V1.0.0.338, 2026-12-12). While rooted, AYN's updater stopped with "Upgrade failed. code = 20": AYN's updates are patch updates, and Android's update engine checks that boot, init_boot and vendor_boot are exactly AYN's files first. With the original files back it installed, and the app's Start over and steps 1 to 6 rooted the new firmware. If you changed anything else (for example rooted by patching boot instead of init_boot), those files need AYN's originals back too.
 
 ## How the tools work
 

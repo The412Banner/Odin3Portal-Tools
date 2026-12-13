@@ -35,9 +35,10 @@ data class DeviceStatus(
     val npuSupported get() = socOk && kernelOk
     val isOdinPortal get() = model.equals("Odin3 Portal", ignoreCase = true)
     val isOdin3 get() = model.equals("Odin3", ignoreCase = true)
-    val isKnownDevice get() = isOdinPortal || isOdin3
-    val deviceName get() = when { isOdinPortal -> "AYN Odin 3 Portal"; isOdin3 -> "AYN Odin 3"; else -> model }
-    val firmwareTested get() = listOf(Tools.FIRMWARE_TESTED, Tools.FIRMWARE_TESTED_ODIN3).any { firmware == it || firmware.startsWith(it + "_") }
+    val isOdin2Portal get() = model.equals("Odin2 Portal", ignoreCase = true)
+    val isKnownDevice get() = isOdinPortal || isOdin3 || isOdin2Portal
+    val deviceName get() = when { isOdinPortal -> "AYN Odin 3 Portal"; isOdin3 -> "AYN Odin 3"; isOdin2Portal -> "AYN Odin 2 Portal"; else -> model }
+    val firmwareTested get() = (listOf(Tools.FIRMWARE_TESTED, Tools.FIRMWARE_TESTED_ODIN3) + Tools.FIRMWARE_TESTED_ODIN2P).any { firmware == it || firmware.startsWith(it + "_") }
     val slotLetter get() = slot.removePrefix("_").ifBlank { "?" }
     /** Magisk runs but gives no pop-up (31.1+, or its app was removed): the app must be allowed ahead of time. */
     val magiskNoPrompt get() = magiskActive && (magiskAppCode == null || magiskAppCode >= Magisk.NO_PROMPT_CODE)

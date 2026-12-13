@@ -127,7 +127,9 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 }
             }
         }
-        if (locked) Banner(Tone.ERR, Icons.Rounded.Warning, "Not supported on this firmware",
+        if (locked && s.isOdin2Portal) Banner(Tone.INFO, Icons.Rounded.Warning, "Odin 3 only",
+            "The NPU tool is made for the Odin 3 chip (${Tools.SOC_OK}). The Odin 2 Portal (${s.soc}, kernel ${s.kernel.substringBefore('-')}) would need its own module, which does not exist yet.")
+        else if (locked) Banner(Tone.ERR, Icons.Rounded.Warning, "Not supported on this firmware",
             "The module was built for chip ${Tools.SOC_OK} with kernel ${Tools.KERNEL_OK}. This device reports ${s.soc} / ${s.kernel}. Loading it on another kernel can crash the device, so the app refuses. Check for an app update.")
 
         AppCard {

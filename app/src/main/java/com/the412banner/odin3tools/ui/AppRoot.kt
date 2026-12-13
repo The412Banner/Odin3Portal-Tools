@@ -380,7 +380,7 @@ private fun DisclaimerScreen(onAccept: () -> Unit) {
             }
             Text("Before you start", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "These tools root the AYN Odin 3 Portal and Odin 3 and turn on the NPU. Read this first.",
+                "These tools root the AYN Odin 3 Portal, Odin 3 and Odin 2 Portal and turn on the NPU (Odin 3 only). Read this first.",
                 fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Surface(shape = RoundedCornerShape(16.dp), color = x.surf1, modifier = Modifier.fillMaxWidth()) {
@@ -391,7 +391,7 @@ private fun DisclaimerScreen(onAccept: () -> Unit) {
                         "Rooting and changing system behaviour can void your AYN warranty.",
                         "The authors are not liable for any damage, data loss or other problems.",
                         "This app is not made, supported or endorsed by AYN and is not affiliated with AYN.",
-                        "The tools were tested on firmware Odin3Portal_V1.0.0.259_20261202 only.",
+                        "The tools were tested on firmware Odin3Portal_V1.0.0.259_20261202 (and the root kit on Odin2Portal_V1.0.0.130 and V1.0.0.338) only.",
                     ).forEach { t ->
                         Row { Text("•  ", color = x.warn); Text(t, fontSize = 13.5.sp, lineHeight = 19.sp) }
                     }

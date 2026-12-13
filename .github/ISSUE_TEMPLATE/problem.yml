@@ -9,6 +9,7 @@ body:
       options:
         - AYN Odin 3 Portal
         - AYN Odin 3 (Base / Pro / Max / Ultra)
+        - AYN Odin 2 Portal
         - Other
     validations:
       required: true

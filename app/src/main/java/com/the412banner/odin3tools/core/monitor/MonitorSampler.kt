@@ -72,21 +72,22 @@ object MonitorSampler {
 
     /**
      * A temperature group: all zones whose type matches [types], highest value wins. Limits are the trip points
-     * [trips] (index to name) of zone [limitZone]; [fallback] when they cannot be read. Trip indexes and fallback
-     * values are the Odin's (live scan 2026-12-08).
+     * [trips] (index to name) of the zone in [limitZones]; [fallback] when they cannot be read. Trip indexes and fallback
+     * values are the Odin's (live scan 2026-12-08). [limitZones]: the first that exists is used (Odin 3 names, then
+     * Odin 2 Portal names: cpu-1-0 / xo-therm carry the same 108/110 and 78/80 °C trips, live scan 2026-12-12).
      */
     private class Group(
-        val key: String, val label: String, val types: Regex, val limitZone: String,
+        val key: String, val label: String, val types: Regex, val limitZones: List<String>,
         val trips: List<Pair<Int, String>>, val fallback: List<Float>, val warnMargin: Float,
     )
 
     private val GROUPS = listOf(
-        Group("cpu", "CPU", Regex("""cpu-\d+-\d+-\d+"""), "cpu-0-0-0", listOf(2 to "pause", 3 to "off"), listOf(108f, 110f), 10f),
-        Group("gpu", "GPU", Regex("""gpuss-\d+"""), "gpuss-1", listOf(2 to "cap"), listOf(95f), 10f),
+        Group("cpu", "CPU", Regex("""cpu-\d+-\d+(-\d+)?"""), listOf("cpu-0-0-0", "cpu-1-0"), listOf(2 to "pause", 3 to "off"), listOf(108f, 110f), 10f),
+        Group("gpu", "GPU", Regex("""gpuss-\d+"""), listOf("gpuss-1"), listOf(2 to "cap"), listOf(95f), 10f),
         // The thermal HAL "skin" sensor follows sys-therm-2 (compared live 12-09); its trips are the HAL light/critical levels.
-        Group("skin", "Skin", Regex("sys-therm-2"), "sys-therm-2", listOf(1 to "light", 2 to "critical"), listOf(48f, 60f), 5f),
-        Group("board", "Board", Regex("sys-therm-0"), "sys-therm-0", listOf(2 to "pause", 3 to "off"), listOf(78f, 80f), 5f),
-        Group("ddr", "Memory", Regex("ddr"), "ddr", listOf(1 to "cap"), listOf(90f), 10f),
+        Group("skin", "Skin", Regex("sys-therm-2"), listOf("sys-therm-2"), listOf(1 to "light", 2 to "critical"), listOf(48f, 60f), 5f),
+        Group("board", "Board", Regex("sys-therm-0|xo-therm"), listOf("sys-therm-0", "xo-therm"), listOf(2 to "pause", 3 to "off"), listOf(78f, 80f), 5f),
+        Group("ddr", "Memory", Regex("ddr"), listOf("ddr"), listOf(1 to "cap"), listOf(90f), 10f),
     )
 
     private class GroupProbe(val g: Group, val paths: List<String>, val limits: List<Pair<String, Float>>)
@@ -181,14 +182,14 @@ object MonitorSampler {
             }
         }
         val tripPaths = GROUPS.flatMap { g ->
-            val z = types.entries.firstOrNull { it.value == g.limitZone }?.key ?: return@flatMap emptyList()
+            val z = g.limitZones.firstNotNullOfOrNull { n -> types.entries.firstOrNull { it.value == n }?.key } ?: return@flatMap emptyList()
             g.trips.map { "$z/trip_point_${it.first}_temp" }
         }
         val trips = readMany(tripPaths)
         val groups = GROUPS.mapNotNull { g ->
             val zones = types.entries.filter { g.types.matches(it.value) }.sortedBy { it.key.substringAfterLast("zone").toIntOrNull() ?: 0 }
             if (zones.isEmpty()) return@mapNotNull null
-            val lz = types.entries.firstOrNull { it.value == g.limitZone }?.key
+            val lz = g.limitZones.firstNotNullOfOrNull { n -> types.entries.firstOrNull { it.value == n }?.key }
             val limits = g.trips.mapIndexed { i, (idx, name) ->
                 val live = lz?.let { trips["$it/trip_point_${idx}_temp"]?.toIntOrNull() }?.let { it / 1000f }?.takeIf { it > 0f && it < 200f }
                 name to (live ?: g.fallback[i])
