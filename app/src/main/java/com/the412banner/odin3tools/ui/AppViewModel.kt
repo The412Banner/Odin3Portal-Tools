@@ -83,6 +83,8 @@ enum class StepState { TODO, ACTIVE, DONE, FAILED }
 
 /** AYN's updater on the Odin 3 / Odin 3 Portal. */
 const val FOTA_PKG = "com.odin.fota"
+/** Settings.ACTION_SYSTEM_UPDATE_SETTINGS is hidden from the public SDK. */
+private const val SYSTEM_UPDATE_ACTION = "android.settings.SYSTEM_UPDATE_SETTINGS"
 
 /** In-app text sizes: key to (label, font scale). The app ignores the system font size and display size. */
 val TEXT_SIZES = linkedMapOf(
@@ -363,8 +365,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens AYN's System update (com.odin.fota), or Android's own system update page. */
     fun openSystemUpdate() {
         val pm = ctx.packageManager
-        val ayn = Intent(android.provider.Settings.ACTION_SYSTEM_UPDATE_SETTINGS).setPackage(FOTA_PKG)
-        val i = if (ayn.resolveActivity(pm) != null) ayn else Intent(android.provider.Settings.ACTION_SYSTEM_UPDATE_SETTINGS)
+        val ayn = Intent(SYSTEM_UPDATE_ACTION).setPackage(FOTA_PKG)
+        val i = if (ayn.resolveActivity(pm) != null) ayn else Intent(SYSTEM_UPDATE_ACTION)
         log("open system update (${i.`package` ?: "any"})")
         launchIntent(i)
     }
