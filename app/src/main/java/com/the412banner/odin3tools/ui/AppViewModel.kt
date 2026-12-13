@@ -362,12 +362,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         snack("Old files moved to Download/$dest")
     }
 
-    /** Opens AYN's System update (com.odin.fota), or Android's own system update page. */
+    /**
+     * Opens AYN's System update (com.odin.fota), or Android's own system update page.
+     * AYN's activity has no DEFAULT category (Odin 2 Portal + Odin 3 Portal), so it is looked up without
+     * MATCH_DEFAULT_ONLY and started by its class name; a plain implicit intent lands on Google's page.
+     */
     fun openSystemUpdate() {
-        val pm = ctx.packageManager
-        val ayn = Intent(SYSTEM_UPDATE_ACTION).setPackage(FOTA_PKG)
-        val i = if (ayn.resolveActivity(pm) != null) ayn else Intent(SYSTEM_UPDATE_ACTION)
-        log("open system update (${i.`package` ?: "any"})")
+        val ayn = ctx.packageManager.queryIntentActivities(Intent(SYSTEM_UPDATE_ACTION).setPackage(FOTA_PKG), 0)
+            .firstOrNull()?.activityInfo
+        val i = if (ayn != null) Intent(SYSTEM_UPDATE_ACTION).setClassName(ayn.packageName, ayn.name) else Intent(SYSTEM_UPDATE_ACTION)
+        log("open system update (${i.component?.flattenToShortString() ?: "any"})")
         launchIntent(i)
     }
 
