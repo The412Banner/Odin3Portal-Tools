@@ -54,6 +54,16 @@ The app keeps one compact layout size on every display size and font size settin
 
 The tools were tested on this firmware only. The NPU tool checks the chip and the exact kernel and does nothing anywhere else. After an AYN firmware update, check the release notes before using a tool again.
 
+## Before an AYN firmware update
+
+The root kit changes one file, init_boot of the active slot. AYN's updater most likely refuses to install while that file is changed (see [#3](https://github.com/The412Banner/Odin3Portal-Tools/issues/3)).
+
+1. Put the stock file back: in O3P Tools *Root kit > Undo > Restore stock*, or *Run script as Root* > `Download/run-4-restore-init-boot.sh`. This uses the backup from step 2 of the root kit, made on the firmware you are on now.
+2. Restart (root is gone now) and install the AYN update.
+3. To root again, start from step 1: make a new backup and patch the new init_boot. Never flash a patched file from older firmware.
+
+The NPU module checks the kernel at every start and does not load on a new firmware. We have not had an AYN update on a rooted Odin yet, so these steps are not tested end to end.
+
 ## How the tools work
 
 **Root kit.** AYN's settings app has *Handheld Settings > Advanced > Run script as Root*, which hands each line of a picked file to a root service (`pservice`) and cuts lines at 256 characters. Each `run-*.sh` launcher is one short line that starts a full script in `RetroidRoot/tools/` (the same service exists on Retroid handhelds, where the scripts come from). Because the Odin 3 Portal's bootloader already reports unlocked, a Magisk-patched init_boot starts. Only init_boot of the active slot is written, and only after the backup and partition checks pass.
@@ -97,4 +107,4 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 - [Armada OS](https://github.com/armada-os) – enables the same CDSP on the Odin 3 / Odin 3 Portal under Linux ([armada](https://github.com/armada-os/armada)), which confirmed the hardware works.
 
 ## Licence
-GPL-2.0 (see `LICENSE`) for this repo's own files. `npu/src/mod.c` and `npu/src/mod_meta.S` (and the module built from them) are yantalibal-null's work from Nexagon-sm8750, included unmodified with credit; their repo does not state a licence.
+GPL-2.0 (see `LICENSE`) for this repo's own files. `npu/src/mod.c` and `npu/src/mod_meta.S` (and the module built from them) are yantalibal-null's work from [Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750), included unmodified with credit; that repo is GPL-2.0 too (since 2026-12-10, see [#1](https://github.com/The412Banner/Odin3Portal-Tools/issues/1)).
