@@ -60,7 +60,7 @@ The root kit changes one file, init_boot of the active slot. AYN's updater most 
 
 1. Put the stock file back: in O3P Tools *Root kit > Undo > Restore stock*, or *Run script as Root* > `Download/run-4-restore-init-boot.sh`. This uses the backup from step 2 of the root kit, made on the firmware you are on now.
 2. Restart (root is gone now) and install the AYN update.
-3. To root again, start from step 1: make a new backup and patch the new init_boot. Never flash a patched file from older firmware.
+3. To root again, first move the old files aside: the folder `Download/RetroidRoot/boot-backup` and the old `Download/magisk_patched-*.img` (step 2 never replaces an existing backup, and step 4 stops if the partition does not match it). Then start from step 1. Never flash a patched file from older firmware.
 
 The NPU module checks the kernel at every start and does not load on a new firmware. We have not had an AYN update on a rooted Odin yet, so these steps are not tested end to end.
 

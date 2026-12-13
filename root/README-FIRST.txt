@@ -28,7 +28,9 @@ BEFORE YOU START: battery above 50 %, important data backed up.
    (Magisk 31.1 has no root pop-up) and runs the same check -> Download/RetroidRoot/allow-app.txt
 
 UNDO / BEFORE AN AYN SYSTEM UPDATE: Run script as Root > Download/run-4-restore-init-boot.sh, restart.
-After an update, start again from step 1 (make a NEW backup; never flash an old patched file).
+After an update: move Download/RetroidRoot/boot-backup and the old Download/magisk_patched-*.img to
+another folder (step 2 never replaces an existing backup), then start again from step 1.
+Never flash an old patched file.
 
 IF IT DOES NOT START: hold power to force a restart. With a PC, flash the stock file from your backup:
    fastboot flash init_boot_b init_boot_b.img   (use your active slot), then fastboot reboot.

@@ -1,0 +1,60 @@
+name: Problem report
+description: Something does not work with the app, the root kit or the NPU tool.
+labels: [bug]
+body:
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - AYN Odin 3 Portal
+        - AYN Odin 3 (Base / Pro / Max / Ultra)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: Settings > About > Build number, or the top of the O3P Tools Home page.
+      placeholder: Odin3Portal_V1.0.0.259_20261202
+    validations:
+      required: true
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool
+      options:
+        - O3P Tools app
+        - Root kit (Run script as Root)
+        - NPU tool / Magisk module
+        - AYN firmware update after using these tools
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tool version
+      placeholder: app 1.1.0 / root kit v1.1.0 / NPU v1.0.1
+  - type: dropdown
+    id: root
+    attributes:
+      label: Root
+      options:
+        - Rooted with Magisk
+        - Not rooted
+        - Not sure
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, step by step, and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message or result file
+      description: The exact error text, or the contents of the result file in Download/RetroidRoot/ (for example flash-result.txt). In the app, Logs > Save also works.
+      render: text
