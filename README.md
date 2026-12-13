@@ -16,13 +16,13 @@ Everything a read-only root scan of the Odin 3 Portal found: chip, CPU, GPU, mem
 |---|---|---|---|
 | [Root kit](root/) | [`rootkit-v1.1.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/rootkit-v1.1.0) | Roots the Odin with Magisk using AYN's built-in *Run script as Root*: backs up the boot partitions, flashes a Magisk-patched init_boot to the active slot after checks, restores stock. | Nothing but the device and the official Magisk app |
 | [NPU](npu/) | [`npu-v1.0.1`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/npu-v1.0.1) | Turns on the Hexagon NPU (CDSP): Magisk module for every start, or a *Run script as Root* script until the next restart, plus a check script that writes NPU on/off to a file. | Root (Magisk) or *Run script as Root* |
-| [O3P Tools app](#o3p-tools-app) | [`app-v1.1.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.1.0) | Android app for all of the above: root status, root kit steps, NPU on/off and checks, live temperatures and clocks with a game log, a spec sheet made on the device, and boot backups. | Nothing for the status pages; root for the rest (it can use AYN's built-in root, see below) |
+| [O3P Tools app](#o3p-tools-app) | [`app-v1.2.0`](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.2.0) | Android app for all of the above: root status, root kit steps, NPU on/off and checks, live temperatures and clocks with a game log, a spec sheet made on the device, and boot backups. | Nothing for the status pages; root for the rest (it can use AYN's built-in root, see below) |
 
 Each release has step-by-step directions, and every zip contains a `README-FIRST.txt`. Release tags are `<tool>-v<version>`.
 
 ## O3P Tools app
 
-O3P Tools puts the root kit, the NPU tool and some extra tools into one Android app. Install the APK from the [latest app release](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.1.0); later versions show up in the app itself (Update available).
+O3P Tools puts the root kit, the NPU tool and some extra tools into one Android app. Install the APK from the [latest app release](https://github.com/The412Banner/Odin3Portal-Tools/releases/tag/app-v1.2.0); later versions show up in the app itself (Update available).
 
 <p align="center"><img src="assets/o3p-tools.png" alt="O3P Tools" width="200"></p>
 
@@ -57,6 +57,8 @@ The tools were tested on this firmware only. The NPU tool checks the chip and th
 ## Before an AYN firmware update
 
 The root kit changes one file, init_boot of the active slot. AYN's updater most likely refuses to install while that file is changed (see [#3](https://github.com/The412Banner/Odin3Portal-Tools/issues/3)).
+
+Since v1.2.0 the app does this for you: *Root kit > Firmware update* has **Prepare** (step 1 below), **System update** (opens AYN's updater) and, once the firmware has changed, **Start over** (step 3). It also refuses to write a backup made on other firmware.
 
 1. Put the stock file back: in O3P Tools *Root kit > Undo > Restore stock*, or *Run script as Root* > `Download/run-4-restore-init-boot.sh`. This uses the backup from step 2 of the root kit, made on the firmware you are on now.
 2. Restart (root is gone now) and install the AYN update.
