@@ -109,9 +109,9 @@ private val KMSG_TIME = Regex("""^\[\s*[\d.]+\]\s*""")
 private val BAD_WORDS = Regex("error|fail|fatal|crash|panic")
 
 val TEST_DEFS = listOf(
-    TestRow("dev", "Device and kernel", "Chip CQ8725S and the tested kernel", false, false),
+    TestRow("dev", "Device and kernel", "Chip ${Tools.SOC_OK} and the tested kernel", false, false),
     TestRow("state", "NPU state", "remoteproc ${Tools.CDSP_NAME} is running", true, true),
-    TestRow("node", "FastRPC device", "/dev/fastrpc-cdsp exists", true, true),
+    TestRow("node", "FastRPC device", "${Tools.RPC_NODE} exists", true, true),
     TestRow("svc", "cdsprpcd service", "vendor.cdsprpcd is running", true, true),
     TestRow("ping", "NPU ping", "Opens a stock NPU code module (npu_ping)", true, true),
     TestRow("caps", "DSP capabilities", "Hexagon version, HVX, VTCM (npu_check)", true, true),
@@ -458,7 +458,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         npuConsole.add("$ su -c sh npu-on.sh", Kind.CMD)
         npuConsole.live.value = true
         val code = Shell.stream(cmd, true) { npuConsole.add(it, classify(it)) }
-        Shell.su("dmesg | grep -i -E 'remoteproc-cdsp|enable_cdsp' | grep -v 'avc:' | tail -n 4").lines.forEach { npuConsole.add("[kernel] $it", Kind.DIM) }
+        Shell.su("dmesg | grep -i -E 'remoteproc-cdsp|${Tools.npu.logTag}' | grep -v 'avc:' | tail -n 4").lines.forEach { npuConsole.add("[kernel] $it", Kind.DIM) }
         npuConsole.live.value = false
         log("npu on: exit $code", if (code == 0) Kind.OK else Kind.ERROR)
         snack(if (code == 0) "NPU is running" else "NPU did not start (see output)")
@@ -513,21 +513,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return listOf(
             File(s, "run-npu-on.sh") to "run-npu-on.sh",
             File(s, "run-npu-check.sh") to "run-npu-check.sh",
-            File(s, "npu-on.sh") to "OdinNPU/npu-on.sh",
-            Tools.ko to "OdinNPU/enable_cdsp_own.ko",
-            Tools.npuPing to "OdinNPU/npu_ping",
+            File(s, "npu-on.sh") to "${Tools.DL_DIR}/npu-on.sh",
+            Tools.ko to "${Tools.DL_DIR}/${Tools.KO_NAME}",
+            Tools.npuPing to "${Tools.DL_DIR}/npu_ping",
         )
     }
 
     fun npuViaSettings() = action("npu-settings") {
         runScript(npuConsole, npuSettingsFiles(), "run-npu-on.sh", "Turn on NPU", null,
-            "OdinNPU/npu-on-result.txt", { it.contains("NPU ON") || it.contains("NPU already ON") || it.contains("STOP:") },
-            "OdinNPU-launcher-error.txt")
+            "${Tools.DL_DIR}/npu-on-result.txt", { it.contains("NPU ON") || it.contains("NPU already ON") || it.contains("STOP:") },
+            "${Tools.DL_DIR}-launcher-error.txt")
     }
 
     fun npuCheckViaSettings() = action("npu-check") {
         runScript(npuConsole, npuSettingsFiles(), "run-npu-check.sh", "NPU check", null,
-            "OdinNPU-check.txt", { it.startsWith("kernel log (cdsp):") }, "OdinNPU-launcher-error.txt", settleMs = 2_000)
+            "${Tools.DL_DIR}-check.txt", { it.startsWith("kernel log (cdsp):") }, "${Tools.DL_DIR}-launcher-error.txt", settleMs = 2_000)
     }
 
     // ---------------------------------------------------------------- tests
@@ -610,7 +610,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 (st == NpuState.RUNNING) to listOf("${Tools.CDSP_NAME}: ${st.name.lowercase()}")
             }
             "node" -> {
-                val r = Shell.su("ls -l /dev/fastrpc-cdsp")
+                val r = Shell.su("ls -l ${Tools.RPC_NODE}")
                 (r.ok && r.out.startsWith("c")) to r.lines
             }
             "svc" -> {
@@ -709,7 +709,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun pollKit(buf: LineBuffer) {
         val files = listOf("RetroidRoot/flash-result.txt", "RetroidRoot/restore-result.txt", "RetroidRoot/root-check.txt",
-            "RetroidRoot/boot-backup/info.txt", "RetroidRoot-launcher-error.txt", "OdinNPU/npu-on-result.txt", "OdinNPU-check.txt")
+            "RetroidRoot/boot-backup/info.txt", "RetroidRoot-launcher-error.txt", "${Tools.DL_DIR}/npu-on-result.txt", "${Tools.DL_DIR}-check.txt")
         val seen = mutableMapOf<String, Pair<Long, Int>>()
         while (true) {
             if (!Storage.canUse()) { buf.add("allow file access (or root) to read the result files", Kind.WARN, 'W', "kit"); return }

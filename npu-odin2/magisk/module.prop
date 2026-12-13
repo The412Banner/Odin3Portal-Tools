@@ -1,0 +1,6 @@
+id=o2pnpu
+name=Odin 2 Portal NPU (Hexagon CDSP on)
+version=v1.0.0
+versionCode=1
+author=The412Banner
+description=Turns on the AYN Odin 2 Portal Hexagon NPU at every boot (runtime CDSP enable, same method as the Odin 3 Portal; idea by yantalibal-null/Nexagon-sm8750). Skips other chips/kernels. Disables itself if a boot attempt crashed. Log: module folder npu.log.

@@ -7,7 +7,7 @@ plugins {
 }
 
 // The tools are taken from the repo folders at build time, so the APK carries exactly the
-// files that are released and checked against npu/TESTED.sha256 (see package.sh).
+// files that are released and checked against npu/TESTED.sha256 and npu-odin2/TESTED.sha256.
 val genTools = layout.buildDirectory.dir("generated/toolassets")
 val genModule = layout.buildDirectory.dir("generated/moduleassets")
 
@@ -19,6 +19,10 @@ val bundleTools = tasks.register<Sync>("bundleTools") {
     }
     from(rootProject.file("npu")) {
         into("npu")
+        include("prebuilt/**", "settings/*.sh", "magisk/npu-on.sh", "TESTED.sha256")
+    }
+    from(rootProject.file("npu-odin2")) {
+        into("npu-odin2")
         include("prebuilt/**", "settings/*.sh", "magisk/npu-on.sh", "TESTED.sha256")
     }
 }
@@ -107,8 +111,17 @@ android {
     }
 }
 
+val bundleOdin2NpuModule = tasks.register<Zip>("bundleOdin2NpuModule") {
+    archiveFileName.set("o2pnpu-magisk-v1.0.0.zip")
+    destinationDirectory.set(genModule.map { it.dir("tools/npu-odin2") })
+    from(rootProject.file("npu-odin2/magisk"))
+    from(rootProject.file("npu-odin2/prebuilt/npu_enable.ko"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
 tasks.named("preBuild") {
-    dependsOn(bundleTools, bundleNpuModule)
+    dependsOn(bundleTools, bundleNpuModule, bundleOdin2NpuModule)
 }
 
 dependencies {

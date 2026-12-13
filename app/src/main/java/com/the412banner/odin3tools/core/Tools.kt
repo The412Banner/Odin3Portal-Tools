@@ -2,21 +2,53 @@ package com.the412banner.odin3tools.core
 
 import android.content.Context
 import android.content.res.AssetManager
+import android.os.Build
 import java.io.File
 import java.security.MessageDigest
 
-/** The bundled tool files (from the repo's root/ and npu/ folders) and the facts they were tested with. */
+/**
+ * The NPU tool for one device: its kernel module, the kernels it was tested on, the Magisk module and file names.
+ * Odin 3 / Odin 3 Portal: Nexagon module (npu/). Odin 2 Portal: own npu_enable module (npu-odin2/).
+ */
+data class NpuProfile(
+    val device: String, val soc: String, val kernels: List<String>, val hexagon: String,
+    val koPath: String, val koSha256: String, val kmodName: String, val logTag: String,
+    val moduleId: String, val moduleZip: String, val onScript: String, val settingsDir: String,
+    val downloadDir: String, val rpcNode: String,
+) {
+    val koName get() = koPath.substringAfterLast('/')
+}
+
+/** The bundled tool files (from the repo's root/, npu/ and npu-odin2/ folders) and the facts they were tested with. */
 object Tools {
-    const val SOC_OK = "CQ8725S"
-    const val KERNEL_OK = "6.6.87-android15-8-maybe-dirty-4k"
+    val ODIN3_NPU = NpuProfile(
+        "Odin 3", "CQ8725S", listOf("6.6.87-android15-8-maybe-dirty-4k"), "Hexagon V79",
+        "npu/prebuilt/enable_cdsp_own.ko", "a06279d165713227cb8ee0e36967ccb83309278d814de34979953e5253815c1c",
+        "enable_cdsp_kcfi", "enable_cdsp", "odinnpu", "odinnpu-magisk-v1.0.0.zip", "npu/magisk/npu-on.sh", "npu/settings",
+        "OdinNPU", "/dev/fastrpc-cdsp",
+    )
+    /** Tested 2026-12-13 on firmware Odin2Portal_V1.0.0.338 (kernel g94ea6c79c823): NPU running, V73, npu_check OK. */
+    val ODIN2P_NPU = NpuProfile(
+        "Odin 2 Portal", "QCS8550", listOf("5.15.123-android13-8-g94ea6c79c823"), "Hexagon V73",
+        "npu-odin2/prebuilt/npu_enable.ko", "8b7525e3c3e489db8057a58c3e152e560e540d110ebf8b0e07ce7886532d3b61",
+        "npu_enable", "npu_enable", "o2pnpu", "o2pnpu-magisk-v1.0.0.zip", "npu-odin2/magisk/npu-on.sh", "npu-odin2/settings",
+        "Odin2NPU", "/dev/adsprpc-smd",
+    )
+    /** The NPU profile for this device (by chip); other chips get the Odin 3 profile and stay locked. */
+    val npu: NpuProfile = if (Build.SOC_MODEL == ODIN2P_NPU.soc) ODIN2P_NPU else ODIN3_NPU
+    val SOC_OK get() = npu.soc
+    val KERNEL_OK get() = npu.kernels.first()
+    val KO_NAME get() = npu.koName
+    val DL_DIR get() = npu.downloadDir
+    val RPC_NODE get() = npu.rpcNode
     const val FIRMWARE_TESTED = "Odin3Portal_V1.0.0.259_20261202"
     /** Regular Odin 3 firmware a user tested the root kit and NPU module on (issue #2). */
     const val FIRMWARE_TESTED_ODIN3 = "Odin3_V1.0.0.187_20260616"
     /** Odin 2 Portal firmwares the root kit and the firmware update help were tested on (real AYN update .130 -> .338, 2026-12-12). */
     val FIRMWARE_TESTED_ODIN2P = listOf("Odin2Portal_V1.0.0.130_20250312", "Odin2Portal_V1.0.0.338_20260319")
-    const val KO_SHA256 = "a06279d165713227cb8ee0e36967ccb83309278d814de34979953e5253815c1c"
-    const val MODULE_ID = "odinnpu"
-    const val MODULE_ZIP = "odinnpu-magisk-v1.0.0.zip"
+    val KO_SHA256 get() = npu.koSha256
+    val MODULE_ID get() = npu.moduleId
+    val MODULE_ZIP get() = npu.moduleZip
     const val CDSP_NAME = "32300000.remoteproc-cdsp"
     const val DEFAULT_LIB_PATH = "/vendor/dsp/cdsp;/vendor/lib/rfsa/adsp;/vendor/dsp"
     const val REPO = "The412Banner/Odin3Portal-Tools"
@@ -24,14 +56,14 @@ object Tools {
     lateinit var dir: File
         private set
 
-    val ko get() = File(dir, "npu/prebuilt/enable_cdsp_own.ko")
+    val ko get() = File(dir, npu.koPath)
     val npuPing get() = File(dir, "npu/prebuilt/npu_ping")
     val npuCheck get() = File(dir, "bin/npu_check")
     val npuCheckUnsigned get() = File(dir, "bin/npu_check_unsigned")
-    val npuOnScript get() = File(dir, "npu/magisk/npu-on.sh")
-    val moduleZip get() = File(dir, "npu/$MODULE_ZIP")
+    val npuOnScript get() = File(dir, npu.onScript)
+    val moduleZip get() = File(dir, "${npu.settingsDir.substringBefore('/')}/${npu.moduleZip}")
     val rootKitDir get() = File(dir, "root")
-    val npuSettingsDir get() = File(dir, "npu/settings")
+    val npuSettingsDir get() = File(dir, npu.settingsDir)
 
     /** Copies assets/tools to filesDir/tools once per installed APK build. */
     fun extract(ctx: Context) {

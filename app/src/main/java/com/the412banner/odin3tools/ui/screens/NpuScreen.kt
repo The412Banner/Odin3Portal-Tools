@@ -127,9 +127,7 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 }
             }
         }
-        if (locked && s.isOdin2Portal) Banner(Tone.INFO, Icons.Rounded.Warning, "Odin 3 only",
-            "The NPU tool is made for the Odin 3 chip (${Tools.SOC_OK}). The Odin 2 Portal (${s.soc}, kernel ${s.kernel.substringBefore('-')}) would need its own module, which does not exist yet.")
-        else if (locked) Banner(Tone.ERR, Icons.Rounded.Warning, "Not supported on this firmware",
+        if (locked) Banner(Tone.ERR, Icons.Rounded.Warning, "Not supported on this firmware",
             "The module was built for chip ${Tools.SOC_OK} with kernel ${Tools.KERNEL_OK}. This device reports ${s.soc} / ${s.kernel}. Loading it on another kernel can crash the device, so the app refuses. Check for an app update.")
 
         AppCard {
@@ -141,7 +139,7 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 lead = { LeadIcon(Icons.Rounded.Bolt, if (running) Tone.OK else Tone.PRIMARY) },
             ) {
                 Text("Turn on now", fontWeight = FontWeight.Medium)
-                Text("Loads enable_cdsp_own.ko (checksum checked) and starts the NPU until the next restart.", fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Loads ${Tools.KO_NAME} (checksum checked) and starts the NPU until the next restart.", fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(12.dp))
             FitRow(
@@ -206,7 +204,7 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 BusyButton("Check via Settings", Icons.Rounded.Search, { ask = NpuAsk.SETTINGS_CHECK },
                     busy = busy == "npu-check", enabled = idle && (s.fileAccess || s.rooted), style = "outline")
             }
-            MonoText("Download/run-npu-on.sh · run-npu-check.sh · OdinNPU/", Modifier.padding(top = 8.dp))
+            MonoText("Download/run-npu-on.sh · run-npu-check.sh · ${Tools.DL_DIR}/", Modifier.padding(top = 8.dp))
         }
     }, right = { fill ->
         Console(
@@ -220,9 +218,9 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
         NpuAsk.ON, NpuAsk.SETTINGS_ON -> RiskDialog(
             title = "Turn on the NPU?",
             body = listOf(
-                "The tool checks the chip (${Tools.SOC_OK}), the kernel (${Tools.KERNEL_OK}) and the module checksum, then loads the kernel module enable_cdsp_own.ko as root.",
+                "The tool checks the chip (${Tools.SOC_OK}), the kernel (${Tools.KERNEL_OK}) and the module checksum, then loads the kernel module ${Tools.KO_NAME} as root.",
                 "The NPU stays on until the next restart. The module cannot be unloaded; a restart turns the NPU off again.",
-                if (ask == NpuAsk.SETTINGS_ON) "The app copies run-npu-on.sh and OdinNPU/ to Download and opens Settings, where you pick run-npu-on.sh in Run script as Root."
+                if (ask == NpuAsk.SETTINGS_ON) "The app copies run-npu-on.sh and ${Tools.DL_DIR}/ to Download and opens Settings, where you pick run-npu-on.sh in Run script as Root."
                 else "The app runs the script as root through Magisk.",
             ),
             confirm = "Turn on",
@@ -232,7 +230,7 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
         NpuAsk.MODULE_ON -> RiskDialog(
             title = "Start the NPU at every boot?",
             body = listOf(
-                "Installs the Magisk module ${Tools.MODULE_ID}. About 10 s after each boot it loads enable_cdsp_own.ko, only on chip ${Tools.SOC_OK} with kernel ${Tools.KERNEL_OK}.",
+                "Installs the Magisk module ${Tools.MODULE_ID}. About 10 s after each boot it loads ${Tools.KO_NAME}, only on chip ${Tools.SOC_OK} with kernel ${Tools.KERNEL_OK}.",
                 "Crash guard: if a start never finishes (the device crashed while loading), the module switches itself off at the next boot instead of trying again.",
             ),
             confirm = "Install",
@@ -246,7 +244,7 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
         )
         NpuAsk.SETTINGS_CHECK -> RiskDialog(
             title = "Run the NPU check?",
-            body = listOf("Runs run-npu-check.sh as root through AYN's Run script as Root. It only reads (NPU state, files, kernel log) and writes Download/OdinNPU-check.txt."),
+            body = listOf("Runs run-npu-check.sh as root through AYN's Run script as Root. It only reads (NPU state, files, kernel log) and writes Download/${Tools.DL_DIR}-check.txt."),
             confirm = "Continue", onConfirm = { vm.npuCheckViaSettings() }, onDismiss = close,
         )
         NpuAsk.DETAILS -> RiskDialog(

@@ -74,7 +74,8 @@ jobs:
               bad += 1
           raise SystemExit(1 if bad else 0)
           PY
-          sha256sum npu-odin2/src/npu_enable.ko
+          sha256sum npu-odin2/src/npu_enable.ko npu-odin2/prebuilt/npu_enable.ko
+          cmp npu-odin2/src/npu_enable.ko npu-odin2/prebuilt/npu_enable.ko && echo "rebuild is byte-identical to the tested prebuilt" || echo "::warning::rebuild differs from the tested prebuilt"
       - uses: actions/upload-artifact@v4
         with:
           name: npu-odin2-module

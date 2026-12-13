@@ -132,11 +132,11 @@ fun AboutScreen(vm: AppViewModel, wide: Boolean) {
         AppCard {
             listOf(
                 "Root kit" to "rootkit ${BuildConfig.ROOTKIT_VERSION} · run-1 … run-6",
-                "NPU module" to "enable_cdsp_own.ko ${Tools.KO_SHA256.take(8)}…${Tools.KO_SHA256.takeLast(4)}",
+                "NPU module" to "${Tools.KO_NAME} ${Tools.KO_SHA256.take(8)}…${Tools.KO_SHA256.takeLast(4)} (${Tools.npu.device})",
                 "Magisk module" to "${Tools.MODULE_ID} · ${Tools.MODULE_ZIP}",
                 "Test tools" to "npu_ping · npu_check · npu_check_unsigned",
                 "Magisk app" to "downloaded from GitHub (topjohnwu), tested with ${Magisk.TESTED}",
-                "Tested on" to "${Tools.FIRMWARE_TESTED} · ${Tools.FIRMWARE_TESTED_ODIN3} (by a user) · ${Tools.KERNEL_OK} · root kit also on ${Tools.FIRMWARE_TESTED_ODIN2P.joinToString(" + ")}",
+                "Tested on" to "${Tools.FIRMWARE_TESTED} · ${Tools.FIRMWARE_TESTED_ODIN3} (by a user) · ${Tools.KERNEL_OK} · Odin 2 Portal: NPU on V1.0.0.338 (${Tools.ODIN2P_NPU.kernels.first()}), root kit on ${Tools.FIRMWARE_TESTED_ODIN2P.joinToString(" + ")}",
             ).forEach { (k, v) ->
                 Row(Modifier.padding(vertical = 4.dp)) {
                     Text(k, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))

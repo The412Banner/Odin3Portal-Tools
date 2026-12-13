@@ -117,7 +117,7 @@ import kotlinx.coroutines.launch
 enum class Screen(val label: String, val icon: ImageVector, val title: String, val sub: String) {
     HOME("Home", Icons.Rounded.Home, "O3P Tools", "Status and quick actions"),
     ROOT("Root", Icons.Rounded.Shield, "Root kit", "Magisk without a PC"),
-    NPU("NPU", Icons.Rounded.Memory, "NPU", "Hexagon V79 (CDSP)"),
+    NPU("NPU", Icons.Rounded.Memory, "NPU", "${Tools.npu.hexagon} (CDSP)"),
     TESTS("Tests", Icons.Rounded.Science, "Tests", "NPU and device checks"),
     MONITOR("Monitor", Icons.Rounded.Thermostat, "Monitor", "Temperatures, clocks, game log"),
     SPEC("Spec sheet", Icons.Rounded.Description, "Spec sheet", "This device as a web page"),
@@ -380,7 +380,7 @@ private fun DisclaimerScreen(onAccept: () -> Unit) {
             }
             Text("Before you start", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "These tools root the AYN Odin 3 Portal, Odin 3 and Odin 2 Portal and turn on the NPU (Odin 3 only). Read this first.",
+                "These tools root the AYN Odin 3 Portal, Odin 3 and Odin 2 Portal and turn on the NPU. Read this first.",
                 fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Surface(shape = RoundedCornerShape(16.dp), color = x.surf1, modifier = Modifier.fillMaxWidth()) {
@@ -391,7 +391,7 @@ private fun DisclaimerScreen(onAccept: () -> Unit) {
                         "Rooting and changing system behaviour can void your AYN warranty.",
                         "The authors are not liable for any damage, data loss or other problems.",
                         "This app is not made, supported or endorsed by AYN and is not affiliated with AYN.",
-                        "The tools were tested on firmware Odin3Portal_V1.0.0.259_20261202 (and the root kit on Odin2Portal_V1.0.0.130 and V1.0.0.338) only.",
+                        "The tools were tested on firmware Odin3Portal_V1.0.0.259_20261202 and Odin2Portal_V1.0.0.338 (the root kit also on V1.0.0.130) only.",
                     ).forEach { t ->
                         Row { Text("•  ", color = x.warn); Text(t, fontSize = 13.5.sp, lineHeight = 19.sp) }
                     }

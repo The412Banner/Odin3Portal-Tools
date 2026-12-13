@@ -1,5 +1,6 @@
 package com.the412banner.odin3tools.core.spec
 
+import com.the412banner.odin3tools.core.Tools
 import android.app.ActivityManager
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothStatusCodes
@@ -133,7 +134,7 @@ echo "uname=¤(uname -r 2>/dev/null)"
 echo "pagesize=¤(getconf PAGESIZE 2>/dev/null)"
 echo "kcfg.lines=¤(zcat /proc/config.gz 2>/dev/null | wc -l)"
 zcat /proc/config.gz 2>/dev/null | grep -E '^CONFIG_(ARM64_VA_BITS|USER_NS|NTSYNC|HZ)=' | sed 's/^/kcfg./'
-for d in /dev/ntsync /dev/kvm /dev/fastrpc-cdsp; do [ -e "¤d" ] && echo "dev=¤d"; done
+for d in /dev/ntsync /dev/kvm /dev/fastrpc-cdsp /dev/adsprpc-smd; do [ -e "¤d" ] && echo "dev=¤d"; done
 echo "selinux=¤(getenforce 2>/dev/null)"
 for r in /sys/class/remoteproc/remoteproc*; do [ -e "¤r/name" ] && echo "rproc=¤(cat ¤r/name 2>/dev/null)|¤(cat ¤r/state 2>/dev/null)"; done
 for z in /sys/class/thermal/thermal_zone*; do [ -e "¤z/type" ] || continue; i=0; tp=; while [ -e "¤z/trip_point_¤{i}_temp" ]; do tp="¤tp,¤(cat ¤z/trip_point_¤{i}_type 2>/dev/null):¤(cat ¤z/trip_point_¤{i}_temp 2>/dev/null)"; i=¤((i+1)); done; echo "tz=¤(cat ¤z/type 2>/dev/null)|¤(cat ¤z/temp 2>/dev/null)|¤tp"; done
@@ -152,7 +153,7 @@ echo "ayn.perf=¤(settings get system performance_mode 2>/dev/null)"
 echo "ayn.fan=¤(settings get system fan_mode 2>/dev/null)"
 echo "magisk=¤(magisk -v 2>/dev/null)"
 echo "magiskcode=¤(magisk -V 2>/dev/null)"
-m=/data/adb/modules/odinnpu; if [ -d ¤m ]; then if [ -f ¤m/remove ]; then s=removing; elif [ -f ¤m/disable ]; then s=disabled; else s=on; fi; else s=none; fi; echo "npumod=¤s"
+m=/data/adb/modules/${Tools.MODULE_ID}; if [ -d ¤m ]; then if [ -f ¤m/remove ]; then s=removing; elif [ -f ¤m/disable ]; then s=disabled; else s=on; fi; else s=none; fi; echo "npumod=¤s"
 """.replace('¤', '$')
 
     suspend fun script(root: Boolean): Raw = withContext(Dispatchers.IO) {

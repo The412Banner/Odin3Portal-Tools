@@ -1,5 +1,6 @@
 package com.the412banner.odin3tools.core.spec
 
+import com.the412banner.odin3tools.core.Tools
 import com.the412banner.odin3tools.core.RootVia
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -203,7 +204,7 @@ object SpecBuilder {
                 else -> null
             }
         }
-        val fastrpc = raw.all("dev").contains("/dev/fastrpc-cdsp") || SpecProbe.exists("/dev/fastrpc-cdsp")
+        val fastrpc = raw.all("dev").contains(Tools.RPC_NODE) || SpecProbe.exists(Tools.RPC_NODE)
         val ntsync = raw.all("dev").contains("/dev/ntsync") || SpecProbe.exists("/dev/ntsync")
         val magisk = raw.one("magisk")?.substringBefore(':')?.ifBlank { null }
         val magiskCode = raw.one("magiskcode")?.toIntOrNull()
@@ -364,7 +365,7 @@ object SpecBuilder {
             row("NPU (CDSP)", npuState?.let {
                 when (it) { "running" -> "running"; "offline" -> "off"; "not present" -> "not present"; else -> it }
             }, mark = when (npuState) { "running" -> Mark.GOOD; null -> Mark.NONE; else -> Mark.WARN }, rootOnly = true)
-            row("/dev/fastrpc-cdsp", if (fastrpc) "present" else "missing", mark = if (fastrpc) Mark.GOOD else Mark.NONE)
+            row(Tools.RPC_NODE, if (fastrpc) "present" else "missing", mark = if (fastrpc) Mark.GOOD else Mark.NONE)
             row("NPU module", raw.one("npumod")?.let { if (it == "none") "not installed" else it }, rootOnly = true, optional = !rooted)
             row("Root", rootText, mark = if (rooted) Mark.GOOD else Mark.NONE)
         }
@@ -445,7 +446,7 @@ object SpecBuilder {
             SpecFact(FactKind.ANDROID, "Android", "Android ${raw.prop("ro.build.version.release") ?: api.release}",
                 "patch $patch", if ((patchMonths ?: 0) > 6) Mark.WARN else Mark.NONE),
             SpecFact(FactKind.NPU, "NPU", when (npuState) { null -> if (rooted) "unknown" else "needs root"; "running" -> "running"; "offline" -> "off"; else -> npuState },
-                if (fastrpc) "/dev/fastrpc-cdsp present" else "/dev/fastrpc-cdsp missing",
+                if (fastrpc) "${Tools.RPC_NODE} present" else "${Tools.RPC_NODE} missing",
                 when (npuState) { "running" -> Mark.GOOD; null -> Mark.NONE; else -> Mark.WARN }),
             SpecFact(FactKind.ROOT, "Root", when { via == RootVia.AYN -> "AYN root"; magisk != null -> "Magisk $magisk"; rooted -> "su"; else -> "no root" },
                 listOfNotNull(selinux?.let { "SELinux $it" }, vbmeta?.let { "bootloader $it" }).joinToString(" · ").ifBlank { null },

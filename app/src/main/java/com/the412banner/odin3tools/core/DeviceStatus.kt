@@ -31,7 +31,7 @@ data class DeviceStatus(
     val loaded: Boolean = false,
 ) {
     val socOk get() = soc == Tools.SOC_OK
-    val kernelOk get() = kernel == Tools.KERNEL_OK
+    val kernelOk get() = kernel in Tools.npu.kernels
     val npuSupported get() = socOk && kernelOk
     val isOdinPortal get() = model.equals("Odin3 Portal", ignoreCase = true)
     val isOdin3 get() = model.equals("Odin3", ignoreCase = true)
