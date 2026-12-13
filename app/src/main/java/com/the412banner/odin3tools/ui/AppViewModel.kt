@@ -634,9 +634,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 r.ok to r.lines
             }
             "kmsg" -> {
-                val r = Shell.su("dmesg | grep -i cdsp | grep -i -E 'crash|fatal|fail|error' | grep -v 'avc:' | grep -v -E 'Direct firmware load for .* failed with error -2' | tail -n 10")
+                // Only the lines after the NPU last came up: while it is still off at boot the drivers log
+                // "cdsp part defective" / "could not obtain dsp information" (Odin 2 Portal), which is expected.
+                val r = Shell.su("dmesg | awk '/remoteproc-cdsp is now up/ { n = NR } { l[NR] = \$0 } END { for (i = n + 1; i <= NR; i++) print l[i] }' | grep -i cdsp | grep -i -E 'crash|fatal|fail|error' | grep -v 'avc:' | grep -v -E 'Direct firmware load for .* failed with error -2' | tail -n 10")
                 val bad = r.lines
-                bad.isEmpty() to (if (bad.isEmpty()) listOf("no CDSP errors in the kernel log") else bad)
+                bad.isEmpty() to (if (bad.isEmpty()) listOf("no CDSP errors in the kernel log since the NPU started") else bad)
             }
             else -> false to listOf("unknown check")
         }
