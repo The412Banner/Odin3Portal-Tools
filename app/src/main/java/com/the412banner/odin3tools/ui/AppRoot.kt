@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Thermostat
+import com.the412banner.odin3tools.core.Tools
 import com.the412banner.odin3tools.ui.screens.BackupScreen
 import com.the412banner.odin3tools.ui.screens.SpecScreen
 import com.the412banner.odin3tools.ui.screens.MonitorScreen
