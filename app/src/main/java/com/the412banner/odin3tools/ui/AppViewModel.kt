@@ -26,6 +26,7 @@ import com.the412banner.odin3tools.core.TestRun
 import com.the412banner.odin3tools.core.Tools
 import com.the412banner.odin3tools.core.Updater
 import com.the412banner.odin3tools.core.classify
+import com.the412banner.odin3tools.core.shortFirmware
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,6 +80,9 @@ val RESTORE_STEP = RootStep(0, "Restore stock init_boot", "Writes your backup of
     "4-restore-init-boot", "RetroidRoot/restore-result.txt", "===== END", risky = true)
 
 enum class StepState { TODO, ACTIVE, DONE, FAILED }
+
+/** AYN's updater on the Odin 3 / Odin 3 Portal. */
+const val FOTA_PKG = "com.odin.fota"
 
 /** In-app text sizes: key to (label, font scale). The app ignores the system font size and display size. */
 val TEXT_SIZES = linkedMapOf(
@@ -256,7 +260,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
-    fun runRootStep(step: RootStep) = action("step${step.n}") {
+    fun runRootStep(step: RootStep) {
+        // after an AYN update the old backup belongs to other firmware: never write it, and step 2 would keep it
+        if (status.value.firmwareChanged && step.n in listOf(0, 2, 4)) {
+            snack("Firmware changed since the backup. Tap Start over first.")
+            log("step ${step.n} refused: backup firmware ${status.value.kit.backupFirmware}, device ${status.value.firmware}", Kind.WARN)
+            return
+        }
+        runRootStepNow(step)
+    }
+
+    private fun runRootStepNow(step: RootStep) = action("step${step.n}") {
         val base = step.base ?: return@action
         runScript(
             console = rootConsole,
@@ -322,6 +336,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openSettings() {
         val i = Intent(Intent.ACTION_MAIN).setComponent(ComponentName("com.odin.settings", "com.ro.settings.activity.MainSettingsActivity"))
         if (i.resolveActivity(ctx.packageManager) != null) launchIntent(i) else launchIntent(Intent(android.provider.Settings.ACTION_SETTINGS))
+    }
+
+    /**
+     * After an AYN update: moves the old boot backup, the old Magisk-patched images and the old step results into
+     * Download/RetroidRoot/old-<firmware>-<time>, so step 2 saves the new firmware's partitions. Nothing is deleted.
+     */
+    fun startOver() = action("startover") {
+        val s = status.value
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+        val dest = "RetroidRoot/old-${shortFirmware(s.kit.backupFirmware).replace(Regex("[^A-Za-z0-9._-]"), "_")}-$stamp"
+        val results = listOf("boot-backup", "device-info.txt", "flash-result.txt", "root-check.txt", "restore-result.txt", "allow-app.txt")
+            .map { "RetroidRoot/$it" }
+        val patched = Storage.matching("magisk_patched-", ".img")
+        rootConsole.add("start over: backup firmware ${s.kit.backupFirmware ?: "?"}, device ${s.firmware}", Kind.CMD)
+        val moved = Storage.moveInto(ctx, results + patched, dest).getOrElse {
+            rootConsole.add("ERROR: ${it.message}", Kind.ERROR); snack("Start over failed: ${it.message}"); return@action
+        }
+        moved.forEach { rootConsole.add("moved $it", Kind.DIM) }
+        rootConsole.add("RESULT: OK - old files are in Download/$dest. Run the steps again from step 1.", Kind.NORMAL)
+        log("start over: ${moved.size} items -> Download/$dest")
+        rootFocus.value = 1
+        snack("Old files moved to Download/$dest")
+    }
+
+    /** Opens AYN's System update (com.odin.fota), or Android's own system update page. */
+    fun openSystemUpdate() {
+        val pm = ctx.packageManager
+        val ayn = Intent(android.provider.Settings.ACTION_SYSTEM_UPDATE_SETTINGS).setPackage(FOTA_PKG)
+        val i = if (ayn.resolveActivity(pm) != null) ayn else Intent(android.provider.Settings.ACTION_SYSTEM_UPDATE_SETTINGS)
+        log("open system update (${i.`package` ?: "any"})")
+        launchIntent(i)
     }
 
     fun restart() = action("restart") {

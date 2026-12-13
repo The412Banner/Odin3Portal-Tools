@@ -62,6 +62,47 @@ object Storage {
         } else null
     }
 
+    /** All files in Download matching prefix*suffix, newest first. */
+    suspend fun matching(prefix: String, suffix: String): List<String> = withContext(Dispatchers.IO) {
+        if (hasFileAccess()) {
+            File(DL).listFiles { f -> f.isFile && f.name.startsWith(prefix) && f.name.endsWith(suffix) }
+                ?.sortedByDescending { it.lastModified() }?.map { it.name }.orEmpty()
+        } else if (Shell.rooted) {
+            Shell.su("ls -t $DL/$prefix*$suffix 2>/dev/null").out.lines().map { it.trim().substringAfterLast('/') }.filter { it.isNotBlank() }
+        } else emptyList()
+    }
+
+    /** Moves [rels] (relative to Download; missing ones are skipped) into the folder [dest]. Nothing is deleted. Returns what was moved. */
+    suspend fun moveInto(ctx: Context, rels: List<String>, dest: String): Result<List<String>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val moved = mutableListOf<String>()
+            if (hasFileAccess()) {
+                val d = File(path(dest))
+                d.mkdirs()
+                check(d.isDirectory) { "cannot make Download/$dest" }
+                rels.forEach { r ->
+                    val f = File(path(r))
+                    if (f.exists()) {
+                        check(f.renameTo(File(d, f.name))) { "cannot move Download/$r" }
+                        moved += r
+                    }
+                }
+            } else if (Shell.rooted) {
+                val q = Shell.quote(path(dest))
+                val cmd = "mkdir -p $q || echo FAIL; " + rels.joinToString("; ") { r ->
+                    val p = Shell.quote(path(r))
+                    "if [ -e $p ]; then mv $p $q/ && echo ${Shell.quote(r)} || echo FAIL; fi"
+                }
+                val res = Shell.su(cmd)
+                val lines = res.out.lines().map { it.trim() }.filter { it.isNotBlank() }
+                check("FAIL" !in lines) { "move failed: " + lines.joinToString(", ") }
+                moved += lines
+            } else error("Allow file access first")
+            scan(ctx, moved.map { path(dest) + "/" + it.substringAfterLast('/') })
+            moved
+        }
+    }
+
     /** Copies [files] (source -> path relative to Download) and makes them visible to file pickers. */
     suspend fun copyIn(ctx: Context, files: List<Pair<File, String>>): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {

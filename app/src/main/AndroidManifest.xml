@@ -17,6 +17,10 @@
     <queries>
         <package android:name="com.topjohnwu.magisk" />
         <package android:name="com.odin.settings" />
+        <package android:name="com.odin.fota" />
+        <intent>
+            <action android:name="android.settings.SYSTEM_UPDATE_SETTINGS" />
+        </intent>
     </queries>
 
     <application

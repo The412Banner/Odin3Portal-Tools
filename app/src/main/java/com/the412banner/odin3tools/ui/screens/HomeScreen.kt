@@ -114,6 +114,10 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
         }
         if (s.loaded && !s.isKnownDevice) Banner(Tone.WARN, Icons.Rounded.Warning, "Not an Odin 3",
             "These tools were made for the AYN Odin 3 Portal and Odin 3. On ${s.model} the NPU tool stays locked unless the chip and kernel match.")
+        if (s.loaded && s.firmwareChanged) Banner(Tone.WARN, Icons.Rounded.SystemUpdate, "Firmware changed",
+            "Your boot backup is from older firmware. Open the root kit and tap Start over before rooting again.") {
+            FilledTonalButton({ go(Screen.ROOT) }) { Text("Root kit") }
+        }
         if (s.loaded && !s.kernelOk) Banner(Tone.ERR, Icons.Rounded.Warning, "Kernel not supported",
             "Kernel ${s.kernel} is not the tested ${Tools.KERNEL_OK}. The NPU tool is locked and the start-at-boot module skips loading.")
         if (s.loaded && !s.rooted) {

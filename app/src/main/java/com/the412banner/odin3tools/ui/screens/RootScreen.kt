@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.the412banner.odin3tools.core.DeviceStatus
 import com.the412banner.odin3tools.core.Magisk
 import com.the412banner.odin3tools.core.RootVia
+import com.the412banner.odin3tools.core.shortFirmware
 import com.the412banner.odin3tools.ui.AppViewModel
 import com.the412banner.odin3tools.ui.RESTORE_STEP
 import com.the412banner.odin3tools.ui.ROOT_STEPS
@@ -88,6 +90,7 @@ private fun via(s: DeviceStatus) = when (s.rootVia) { RootVia.MAGISK -> "su"; Ro
 private sealed class Confirm {
     data class Step(val step: RootStep) : Confirm()
     data object Restart : Confirm()
+    data object StartOver : Confirm()
 }
 
 @Composable
@@ -106,6 +109,11 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
     LaunchedEffect(Unit) { vm.loadMagiskRelease() }
 
     TwoPane(wide, scroll, left = {
+        if (s.firmwareChanged) Banner(Tone.WARN, Icons.Rounded.SystemUpdate, "Firmware changed",
+            "Your boot backup is from ${shortFirmware(s.kit.backupFirmware)}, this device runs ${shortFirmware(s.firmware)}. " +
+                "Start over moves the old files aside (nothing is deleted), then do the steps again.") {
+            androidx.compose.material3.FilledTonalButton({ confirm = Confirm.StartOver }, enabled = busy == null) { Text("Start over") }
+        }
         if (s.rooted && s.magiskActive) {
             Banner(Tone.OK, Icons.Rounded.CheckCircle, "Rooted with Magisk ${s.magiskVersion ?: ""}",
                 "All steps are done. You can still run the checks again, or put stock init_boot back under Undo." +
@@ -135,6 +143,11 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
             }
         }
 
+        if (s.kit.backup || s.magiskActive) {
+            SectionTitle("Firmware update")
+            UpdateCard(vm, s, busy, onPrepare = { confirm = Confirm.Step(RESTORE_STEP) }, onStartOver = { confirm = Confirm.StartOver })
+        }
+
         SectionTitle("Undo")
         AppCard(border = x.err.copy(alpha = 0.4f)) {
             Row {
@@ -147,10 +160,12 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
                     s.kit.restoreResult?.let { MonoText(it, Modifier.padding(top = 4.dp), color = if (it.startsWith("RESULT: OK")) x.ok else x.err) }
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         BusyButton("Restore stock", Icons.Rounded.RestartAlt, { confirm = Confirm.Step(RESTORE_STEP) },
-                            busy = busy == "step0", enabled = busy == null && (s.kit.backup || s.rooted), style = "outline", danger = true)
+                            busy = busy == "step0", enabled = busy == null && (s.kit.backup || s.rooted) && !s.firmwareChanged, style = "outline", danger = true)
                         if (s.rooted) BusyButton("Restart", Icons.Rounded.PowerSettingsNew, { confirm = Confirm.Restart },
                             busy = busy == "restart", enabled = busy == null, style = "text")
                     }
+                    if (s.firmwareChanged) Text("The backup is from other firmware and must not be written to this one.", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     if (!s.kit.backup && !s.rooted) Text("Needs a boot backup (step 2).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 }
             }
@@ -166,6 +181,14 @@ fun RootScreen(vm: AppViewModel, wide: Boolean) {
 
     when (val c = confirm) {
         is Confirm.Step -> StepRiskDialog(c.step, s, onConfirm = { vm.runRootStep(c.step) }, onDismiss = { confirm = null })
+        Confirm.StartOver -> RiskDialog(
+            title = "Start over on this firmware?",
+            body = listOf(
+                "Moves the old boot backup, the old Magisk-patched images and the old step results to a new folder in Download/RetroidRoot. Nothing is deleted.",
+                "Then run steps 1 to 6 again. Step 2 saves this firmware's boot partitions.",
+            ),
+            confirm = "Start over", onConfirm = { vm.startOver() }, onDismiss = { confirm = null },
+        )
         Confirm.Restart -> RiskDialog(
             title = "Restart now?", body = listOf("The device restarts right away. Save anything open first."),
             confirm = "Restart", onConfirm = { vm.restart() }, onDismiss = { confirm = null },
@@ -215,6 +238,47 @@ private fun StepRiskDialog(step: RootStep, s: DeviceStatus, onConfirm: () -> Uni
             body = listOf("${step.desc}", how),
             confirm = "Run", onConfirm = onConfirm, onDismiss = onDismiss,
         )
+    }
+}
+
+/** Before an AYN update: put stock init_boot back, then update; after it: start over on the new firmware. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdateCard(vm: AppViewModel, s: DeviceStatus, busy: String?, onPrepare: () -> Unit, onStartOver: () -> Unit) {
+    val x = LocalExtra.current
+    val idle = busy == null
+    AppCard {
+        Row {
+            LeadIcon(Icons.Rounded.SystemUpdate, if (s.firmwareChanged) Tone.WARN else if (s.stockRestored) Tone.OK else Tone.PRIMARY)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (s.firmwareChanged) "After the update" else "Before an AYN update", fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    if (s.stockRestored && !s.firmwareChanged) ToneChip("Ready", Tone.OK)
+                }
+                Text(
+                    when {
+                        s.firmwareChanged -> "Updated from ${shortFirmware(s.kit.backupFirmware)} to ${shortFirmware(s.firmware)}. Start over, then do the steps again to root this firmware. The NPU module stays off until this kernel is tested."
+                        s.stockRestored -> "Stock init_boot is back. Install the update now. Root stays until the restart. Afterwards, come back here and tap Start over."
+                        else -> "AYN's update most likely fails while init_boot holds Magisk. 1. Prepare puts the stock init_boot back. 2. Install the update. 3. Come back here and tap Start over."
+                    },
+                    fontSize = 12.5.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                )
+                MonoText("firmware ${shortFirmware(s.firmware)} · backup ${if (s.kit.backup) shortFirmware(s.kit.backupFirmware) else "none"}",
+                    Modifier.padding(top = 6.dp), color = if (s.firmwareChanged) x.warn else MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    when {
+                        s.firmwareChanged -> BusyButton("Start over", Icons.Rounded.RestartAlt, onStartOver, busy = busy == "startover", enabled = idle, style = "filled")
+                        !s.stockRestored -> BusyButton("Prepare", Icons.Rounded.RestartAlt, onPrepare,
+                            busy = busy == "step0", enabled = idle && s.kit.backup, style = "filled", danger = true)
+                        else -> Unit
+                    }
+                    if (!s.firmwareChanged) BusyButton("System update", Icons.Rounded.OpenInNew, { vm.openSystemUpdate() }, enabled = idle,
+                        style = if (s.stockRestored) "filled" else "tonal")
+                }
+                if (!s.kit.backup) Text("Needs a boot backup (step 2).", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
     }
 }
 

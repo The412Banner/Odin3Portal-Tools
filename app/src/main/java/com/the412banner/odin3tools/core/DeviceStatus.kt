@@ -41,7 +41,15 @@ data class DeviceStatus(
     val slotLetter get() = slot.removePrefix("_").ifBlank { "?" }
     /** Magisk runs but gives no pop-up (31.1+, or its app was removed): the app must be allowed ahead of time. */
     val magiskNoPrompt get() = magiskActive && (magiskAppCode == null || magiskAppCode >= Magisk.NO_PROMPT_CODE)
+    /** The boot backup was made on other firmware than the device runs now (an AYN update happened since). */
+    val firmwareChanged get() = kit.backup && kit.backupFirmware != null && kit.backupFirmware != firmware
+    /** The last restore came after the last flash and left init_boot stock. */
+    val stockRestored get() = kit.restoreResult != null && kit.restoreTime > kit.flashTime &&
+        (kit.restoreResult.startsWith("RESULT: OK") || kit.restoreResult.contains("already is stock"))
 }
+
+/** "Odin3Portal_V1.0.0.259_20261202_175755_user" -> "V1.0.0.259". */
+fun shortFirmware(f: String?): String = f?.let { Regex("""V\d+(\.\d+)+""").find(it)?.value ?: it } ?: "?"
 
 /** What the root kit left in Download/RetroidRoot (null = could not read). */
 data class KitFiles(
@@ -53,6 +61,10 @@ data class KitFiles(
     val rootCheckMagisk: Boolean = false,
     val restoreResult: String? = null,
     val allowResult: String? = null,
+    /** Firmware the boot backup was made on (first "firmware:" line of boot-backup/info.txt). */
+    val backupFirmware: String? = null,
+    val restoreTime: Long = 0,
+    val flashTime: Long = 0,
 )
 
 object StatusLoader {
@@ -125,6 +137,7 @@ object StatusLoader {
         val check = Storage.readText("RetroidRoot/root-check.txt")
         val restore = Storage.readText("RetroidRoot/restore-result.txt")
         val allow = Storage.readText("RetroidRoot/allow-app.txt")
+        val backupInfo = Storage.readText("RetroidRoot/boot-backup/info.txt")
         return KitFiles(
             readable = true,
             deviceInfo = info?.contains("===== DONE") == true,
@@ -134,6 +147,9 @@ object StatusLoader {
             rootCheckMagisk = check?.contains(":MAGISK") == true,
             restoreResult = restore?.lines()?.lastOrNull { it.startsWith("RESULT:") || it.startsWith("STOPPED:") },
             allowResult = allow?.lines()?.lastOrNull { it.startsWith("RESULT:") },
+            backupFirmware = backupInfo?.lines()?.firstOrNull { it.startsWith("firmware:") }?.substringAfter(':')?.trim()?.ifBlank { null },
+            restoreTime = if (restore != null) Storage.stat("RetroidRoot/restore-result.txt").mtime else 0,
+            flashTime = if (flash != null) Storage.stat("RetroidRoot/flash-result.txt").mtime else 0,
         )
     }
 }
