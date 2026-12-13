@@ -163,7 +163,8 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 if (!s.kit.readable) null else if (s.kit.backup) Tone.OK else Tone.WARN),
             TileData(Icons.Rounded.ViewStream, "Boot slot", s.slot.ifBlank { "—" }, "only this slot is written", null),
             TileData(Icons.Rounded.Key, "Boot state", s.verifiedBoot.ifBlank { "—" }, if (s.verifiedBoot == "orange") "bootloader unlocked" else null, null),
-            TileData(Icons.Rounded.Layers, "Kernel", if (s.kernelOk) "Supported" else "Not supported", s.kernel, if (s.kernelOk) Tone.OK else Tone.ERR),
+            if (s.isOdin2Portal) TileData(Icons.Rounded.Layers, "Kernel", s.kernel.substringBefore('-'), "NPU tool: Odin 3 only", null)
+            else TileData(Icons.Rounded.Layers, "Kernel", if (s.kernelOk) "Supported" else "Not supported", s.kernel, if (s.kernelOk) Tone.OK else Tone.ERR),
             TileData(Icons.Rounded.Security, "SELinux", s.selinux.ifBlank { "—" }, if (s.selinux.isBlank()) "needs root to read" else null, null),
         )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
