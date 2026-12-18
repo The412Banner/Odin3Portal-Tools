@@ -1,0 +1,6 @@
+8e201d74a4959e816de28971fd866c05f38ea6cfcdbbb79a5bce5664feb25dfd  prebuilt/npu_enable.ko
+131d142588ef522dbd9c66f007214e16d9dea795e7e7c620bca0f1d869c65aeb  scripts/npu-on.sh
+53a35c743eeb0fcf2c5e3c41b9d6b136a810510d89ae3ca863cfd5d8865c4f41  scripts/npu-check.sh
+b36e958a78b0f3fb8d6efb651c765af8e9d03b7709d3ab2c2856ce03777830c0  scripts/run-npu-preflight.sh
+afa022d447727519c01808d413e0fcb95b36c34b227fe9c1ba5170c346380edb  scripts/run-npu-on.sh
+bfee39acb1dffae5c1ce2344b7abd3d9312c055dfd475c5ffc562264916904df  scripts/run-npu-check.sh

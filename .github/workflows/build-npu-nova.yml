@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Shell checks
         run: |
+          (cd npu-nova && sha256sum -c TESTED.sha256)
           shellcheck -s sh npu-nova/scripts/*.sh npu-nova/tools/build_module.sh
           shellcheck -s bash npu-nova/tools/extract_nova_info.sh npu-nova/tools/import_nova_dump.sh npu-nova/tests/test_extract_nova_info.sh
           grep -rn 'MUTATION-CHECK' npu-nova && exit 1 || true
