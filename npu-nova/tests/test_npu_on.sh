@@ -130,5 +130,12 @@ EOF
 run
 check "TestNpuOn_ProcessorNeverStarts_ExitsWithError" eval '[ $rc -ne 0 ] && has "NPU state: start" && ! has "NPU ON"'
 
+# Run script as Root may stop reading stdout: the log must still get every line (log first, then stdout)
+setup; out=$(PATH="$B:$PATH" NPU_ROOT="$F" NPU_SLEEP="$B/fakesleep" NPU_INSMOD="$B/insmod" NPU_LOG="$T/log" "$SH" "$T/npu/npu-on.sh" --check 2>&1 | (read -r first; echo "$first")); rc=0
+check "TestNpuOn_ReaderStopsAfterFirstLine_LogStillComplete" eval 'grep -q "pre-flight OK" "$T/log"'
+
+# The launchers must not depend on anyone reading the script's stdout
+check "TestLaunchers_RunNpuOnSh_DiscardStdout" eval '[ "$(grep -c "npu-on.sh\"* *[-a-z]* *> */dev/null" "$HERE/../scripts/run-npu-on.sh" "$HERE/../scripts/run-npu-preflight.sh" | grep -c ":1$")" = 2 ]'
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

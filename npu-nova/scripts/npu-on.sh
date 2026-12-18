@@ -33,7 +33,10 @@ STAGE=$R/data/local/tmp/npu-nova
 CHECK_ONLY=0
 [ "$1" = "--check" ] && CHECK_ONLY=1
 
-say() { echo "$*"; echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; }
+# Run script as Root may stop reading stdout; a later echo would then kill the shell (SIGPIPE)
+# before it logs. Ignore SIGPIPE and log first, so every line reaches the log.
+trap '' PIPE
+say() { echo "$(date '+%F %T') $*" >> "$LOG" 2>/dev/null; echo "$*" 2>/dev/null; }
 stop() { say "STOP: $* -- nothing loaded"; exit 1; }
 cdsp_dir() { for r in "$R"/sys/class/remoteproc/remoteproc*; do [ "$(cat "$r/name" 2>/dev/null)" = "$CDSP_NAME" ] && { echo "$r"; return; }; done; }
 cdsp_state() { r=$(cdsp_dir); [ -n "$r" ] && cat "$r/state" || echo absent; }
