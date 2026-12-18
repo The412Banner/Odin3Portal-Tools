@@ -12,8 +12,9 @@ On a Retroid Pocket Nova, firmware `RPN_V1.0.0.436_20260722` (kernel `5.15.123-a
 - `run-npu-on.sh`: `insmod rc=0`, `NPU state: running`, `/dev/adsprpc-smd` `crw-rw-rw-`, `cdsprpcd` running. The kernel accepted the module, so the CRCs below match the Nova kernel.
 - `/sys/class/remoteproc`: `32300000.remoteproc-cdsp running`. Kernel log: `remote processor 32300000.remoteproc-cdsp is now up`, then the CDSP's `ipc_lite` rpmsg link probed.
 - After `adb reboot`: no CDSP remoteproc, `npu_enable` not loaded, `/dev/adsprpc-smd` back to `crw-rw-r--` (stock).
+- Off and on again without a restart (launchers in `Documents/`, from a fresh boot): `run-npu-off.sh` → `offline`, `NPU OFF`, `/dev/adsprpc-smd` back to `crw-rw-r--`; then `run-npu-on.sh` → `running` within a second, no second `insmod`.
 
-`TESTED.sha256` lists the tested files. Not tested yet: `npu-off.sh`, running code on the NPU from an app (`npu/prebuilt/npu_ping`), and SELinux enforcing.
+`TESTED.sha256` lists the tested files. Not tested yet: running code on the NPU from an app (`npu/prebuilt/npu_ping`), and SELinux enforcing.
 
 Harmless messages: `npu-check.sh` shows the device-tree status as `oka`, because the kernel keeps that file at the old value's size (`no` + NUL, 3 bytes) while the kernel itself uses the full `okay`. The kernel log shows `Direct firmware load for cdsp.bNN failed with error -2` and `Falling back to sysfs fallback`: the direct loader does not search `/vendor/firmware_mnt/image`, and Android's firmware helper supplies the segments.
 
@@ -76,7 +77,7 @@ sh npu-nova/tools/build_module.sh ksrc npu-nova npu-nova/src     # clang/lld/llv
 | `TESTED.sha256` | checksums of the device-tested files |
 | `device.config`, `device_crcs.json`, `ack-tag.txt` | build inputs |
 | `scripts/npu-on.sh`, `scripts/npu-check.sh` | manual RAM-only start with pre-flight checks (`--check` loads nothing); read-only status |
-| `scripts/npu-off.sh` | stops the NPU without a restart (not yet run on a Nova) |
+| `scripts/npu-off.sh` | stops the NPU without a restart (module stays loaded, idle) |
 | `scripts/run-npu-preflight.sh`, `scripts/run-npu-on.sh`, `scripts/run-npu-off.sh`, `scripts/run-npu-check.sh` | launchers for *Run script as Root* (pre-flight only / start / stop / status) |
 | `tools/` | `extract_nova_info.sh` (read-only adb dump), `import_nova_dump.sh`, `make_device_crcs.py`, `check_imports.py`, `find_ack_tag.py`, `build_module.sh` |
 | `tests/` | `test_npu_on.sh` (fake device root, sh and mksh), `test_extract_nova_info.sh` (fake Nova in docker over a fake adb, also checks nothing is written to it), `test_tools.py` |
