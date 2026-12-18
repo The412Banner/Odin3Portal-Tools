@@ -13,7 +13,7 @@ On a Retroid Pocket Nova, firmware `RPN_V1.0.0.436_20260722` (kernel `5.15.123-a
 - `/sys/class/remoteproc`: `32300000.remoteproc-cdsp running`. Kernel log: `remote processor 32300000.remoteproc-cdsp is now up`, then the CDSP's `ipc_lite` rpmsg link probed.
 - After `adb reboot`: no CDSP remoteproc, `npu_enable` not loaded, `/dev/adsprpc-smd` back to `crw-rw-r--` (stock).
 
-`TESTED.sha256` lists the tested files. Not tested yet: running code on the NPU from an app (`npu/prebuilt/npu_ping`), and SELinux enforcing.
+`TESTED.sha256` lists the tested files. Not tested yet: `npu-off.sh`, running code on the NPU from an app (`npu/prebuilt/npu_ping`), and SELinux enforcing.
 
 Harmless messages: `npu-check.sh` shows the device-tree status as `oka`, because the kernel keeps that file at the old value's size (`no` + NUL, 3 bytes) while the kernel itself uses the full `okay`. The kernel log shows `Direct firmware load for cdsp.bNN failed with error -2` and `Falling back to sysfs fallback`: the direct loader does not search `/vendor/firmware_mnt/image`, and Android's firmware helper supplies the segments.
 
@@ -41,19 +41,20 @@ Firmware `RPN_V1.0.0.436_20260722`, device `kalama`, kernel `5.15.123-android13-
 
 ## Run it (until the next restart)
 
-**Settings > Handheld Settings > Advanced > Run script as Root:** copy `scripts/run-npu-preflight.sh`, `scripts/run-npu-on.sh` and `scripts/run-npu-check.sh` to `Download/`, and `scripts/npu-on.sh`, `scripts/npu-check.sh` and `prebuilt/npu_enable.ko` to `Download/NovaNPU/`. First pick `run-npu-preflight.sh`: it runs every check and loads nothing (`pre-flight OK` or a STOP line in `Download/NovaNPU/npu-on-result.txt`). Then pick `run-npu-on.sh`, then read `Download/NovaNPU/npu-on-result.txt`. Pick `run-npu-check.sh` for `Download/NovaNPU-check.txt` (changes nothing).
+**Settings > Handheld Settings > Advanced > Run script as Root:** copy `scripts/run-npu-preflight.sh`, `scripts/run-npu-on.sh`, `scripts/run-npu-off.sh` and `scripts/run-npu-check.sh` to `Download/`, and `scripts/npu-on.sh`, `scripts/npu-off.sh`, `scripts/npu-check.sh` and `prebuilt/npu_enable.ko` to `Download/NovaNPU/`. First pick `run-npu-preflight.sh`: it runs every check and loads nothing (`pre-flight OK` or a STOP line in `Download/NovaNPU/npu-on-result.txt`). Then pick `run-npu-on.sh`, then read `Download/NovaNPU/npu-on-result.txt`. Pick `run-npu-check.sh` for `Download/NovaNPU-check.txt` (changes nothing).
 
 **adb, from a root shell (pserver):**
 
 ```sh
-adb push npu-nova/prebuilt/npu_enable.ko npu-nova/scripts/npu-on.sh npu-nova/scripts/npu-check.sh /data/local/tmp/npu-nova/
+adb push npu-nova/prebuilt/npu_enable.ko npu-nova/scripts/npu-on.sh npu-nova/scripts/npu-off.sh npu-nova/scripts/npu-check.sh /data/local/tmp/npu-nova/
 # then, in a root shell on the Nova:
 sh /data/local/tmp/npu-nova/npu-on.sh --check   # pre-flight only, loads nothing
 sh /data/local/tmp/npu-nova/npu-on.sh           # load and start
 sh /data/local/tmp/npu-nova/npu-check.sh        # NPU: ON / OFF and details
+sh /data/local/tmp/npu-nova/npu-off.sh          # NPU off again (module stays loaded, idle)
 ```
 
-Before `insmod`, `npu-on.sh` stops unless every check passes: root; chip `QCS8550`; exactly kernel `5.15.123-android13-8-g697b78910a71-dirty`; the node `/soc/remoteproc-cdsp@32300000` exists; **CDSP firmware present** (a non-empty `cdsp.mbn`, or `cdsp.mdt` with `cdsp.b00`, in `/vendor/firmware_mnt/image`, `/vendor/firmware`, `/odm/firmware`); and the module's sha256 matches. Started from Download, it loads a checksum-verified copy from `/data/local/tmp/npu-nova/`, because insmod from the sdcard is refused. **Off again: restart the device.**
+Before `insmod`, `npu-on.sh` stops unless every check passes: root; chip `QCS8550`; exactly kernel `5.15.123-android13-8-g697b78910a71-dirty`; the node `/soc/remoteproc-cdsp@32300000` exists; **CDSP firmware present** (a non-empty `cdsp.mbn`, or `cdsp.mdt` with `cdsp.b00`, in `/vendor/firmware_mnt/image`, `/vendor/firmware`, `/odm/firmware`); and the module's sha256 matches. Started from Download, it loads a checksum-verified copy from `/data/local/tmp/npu-nova/`, because insmod from the sdcard is refused. **Off again:** pick `run-npu-off.sh` (or `sh /data/local/tmp/npu-nova/npu-off.sh` in a root shell), then read `Download/NovaNPU/npu-off-result.txt`. It stops `cdsprpcd`, then the CDSP processor, and puts `/dev/adsprpc-smd` back to its stock mode `crw-rw-r--`. `npu_enable.ko` stays loaded but idle until the next restart: the device tree points at its `okay` string, so unloading it could crash the kernel. `run-npu-on.sh` starts the NPU again. A restart also turns it off, and is the full reset.
 
 ## Another firmware or a new dump
 
@@ -75,7 +76,8 @@ sh npu-nova/tools/build_module.sh ksrc npu-nova npu-nova/src     # clang/lld/llv
 | `TESTED.sha256` | checksums of the device-tested files |
 | `device.config`, `device_crcs.json`, `ack-tag.txt` | build inputs |
 | `scripts/npu-on.sh`, `scripts/npu-check.sh` | manual RAM-only start with pre-flight checks (`--check` loads nothing); read-only status |
-| `scripts/run-npu-preflight.sh`, `scripts/run-npu-on.sh`, `scripts/run-npu-check.sh` | launchers for *Run script as Root* (pre-flight only / start / status) |
+| `scripts/npu-off.sh` | stops the NPU without a restart (not yet run on a Nova) |
+| `scripts/run-npu-preflight.sh`, `scripts/run-npu-on.sh`, `scripts/run-npu-off.sh`, `scripts/run-npu-check.sh` | launchers for *Run script as Root* (pre-flight only / start / stop / status) |
 | `tools/` | `extract_nova_info.sh` (read-only adb dump), `import_nova_dump.sh`, `make_device_crcs.py`, `check_imports.py`, `find_ack_tag.py`, `build_module.sh` |
 | `tests/` | `test_npu_on.sh` (fake device root, sh and mksh), `test_extract_nova_info.sh` (fake Nova in docker over a fake adb, also checks nothing is written to it), `test_tools.py` |
 

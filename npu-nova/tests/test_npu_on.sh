@@ -1,7 +1,7 @@
 #!/bin/sh
 # Assertions are single-quoted strings run later by check/eval, so SC2016 does not apply.
 # shellcheck disable=SC2016
-# Tests for scripts/npu-on.sh against a fake device: a fake root (NPU_ROOT) holding the
+# Tests for scripts/npu-on.sh and scripts/npu-off.sh against a fake device: a fake root (NPU_ROOT) holding the
 # device-tree node, firmware, /proc/modules and remoteproc, plus stub Android commands on PATH.
 # No real waiting: NPU_SLEEP is a stub that plays the remoteproc moving from "start" to "running".
 #   sh tests/test_npu_on.sh          (also run under mksh, the Android shell)
@@ -19,6 +19,8 @@ setup() {
   printf 'no\0' > "$F/proc/device-tree/soc/remoteproc-cdsp@32300000/status"
   echo fw > "$F/vendor/firmware_mnt/image/cdsp.mbn"
   : > "$F/proc/modules"
+  : > "$F/dev/adsprpc-smd"; chmod 664 "$F/dev/adsprpc-smd"
+  cp "$HERE/../scripts/npu-off.sh" "$T/npu/npu-off.sh" 2>/dev/null
   echo "fake module" > "$T/npu/npu_enable.ko"
   ko_sha=$(sha256sum "$T/npu/npu_enable.ko" | cut -d' ' -f1)
   sed -e "s/^KERNEL=.*/KERNEL=$KR/" -e "s/^KO_SHA=.*/KO_SHA=$ko_sha/" "$SCRIPT" > "$T/npu/npu-on.sh"
@@ -43,6 +45,10 @@ EOF
 #!/bin/sh
 echo "start \$*" >> "$T/calls"
 EOF
+  cat > "$B/stop" <<EOF
+#!/bin/sh
+echo "stop \$* (cdsp \$(cat "$F/sys/class/remoteproc/remoteproc3/state" 2>/dev/null))" >> "$T/calls"
+EOF
   # insmod: the module creates the CDSP remoteproc (offline) and shows up in /proc/modules
   cat > "$B/insmod" <<EOF
 #!/bin/sh
@@ -52,11 +58,12 @@ echo 32300000.remoteproc-cdsp > "$F/sys/class/remoteproc/remoteproc3/name"
 echo offline > "$F/sys/class/remoteproc/remoteproc3/state"
 echo "npu_enable 16384 0 - Live 0x0" >> "$F/proc/modules"
 EOF
-  # sleep: time passes; a requested start completes
+  # sleep: time passes; a requested start or stop completes
   cat > "$B/fakesleep" <<EOF
 #!/bin/sh
 s="$F/sys/class/remoteproc/remoteproc3/state"
 [ -f "\$s" ] && [ "\$(cat "\$s")" = start ] && echo running > "\$s"
+[ -f "\$s" ] && [ "\$(cat "\$s")" = stop ] && echo offline > "\$s"
 exit 0
 EOF
   chmod +x "$B"/*
@@ -67,6 +74,12 @@ run() { # run [args] -> sets out, rc
   out=$(PATH="$B:$PATH" NPU_ROOT="$F" NPU_SLEEP="$B/fakesleep" NPU_INSMOD="$B/insmod" \
         NPU_LOG="$T/log" "$SH" "$T/npu/npu-on.sh" "$@" 2>&1); rc=$?
 }
+
+run_off() { # run_off -> sets out, rc
+  out=$(PATH="$B:$PATH" NPU_ROOT="$F" NPU_SLEEP="$B/fakesleep" NPU_LOG="$T/offlog" "$SH" "$T/npu/npu-off.sh" 2>&1); rc=$?
+}
+cdsp_state() { cat "$F/sys/class/remoteproc/remoteproc3/state" 2>/dev/null || echo absent; }
+dev_mode() { stat -c %a "$F/dev/adsprpc-smd"; }
 
 check() { # check NAME CONDITION...
   name=$1; shift
@@ -150,8 +163,32 @@ check "TestLaunchers_RunNpuCheckNoFolder_SaysNotFound" eval 'has "not found"'
 for l in run-npu-on run-npu-preflight; do
   rm -rf "$L/dl"; mkdir -p "$L/dl/NovaNPU"; printf 'echo "ran $*" > "$(dirname "$0")/ran.txt"\n' > "$L/dl/NovaNPU/npu-on.sh"
   launcher_lines "$HERE/../scripts/$l.sh" "$L/dl"; out="$(cat "$L/dl/NovaNPU/ran.txt" 2>&1) $(ls "$L/dl")"; rc=0
-  check "TestLaunchers_${l}LineByLine_RunsOnceWithoutError" eval 'has "ran" && ! has "launcher-error"'
+  check "TestLaunchers_${l}LineByLine_RunsOnceWithoutError" eval '[ -f "$L/dl/NovaNPU/ran.txt" ] && ! has "launcher-error"'
 done
+rm -rf "$L"
+
+# --- npu-off.sh
+setup; run; : > "$T/calls"; run_off
+check "TestNpuOff_Running_StopsHelperThenProcessorAndRestoresDevMode" eval '[ $rc -eq 0 ] && has "NPU OFF" && [ "$(cdsp_state)" = offline ] && grep -qx "stop vendor.cdsprpcd (cdsp running)" "$T/calls" && [ "$(dev_mode)" = 664 ]'
+
+setup; run_off
+check "TestNpuOff_NeverStarted_SaysAlreadyOffAndChangesNothing" eval '[ $rc -eq 0 ] && has "already OFF" && [ ! -s "$T/calls" ] && [ "$(dev_mode)" = 664 ]'
+
+setup; run; : > "$T/calls"; printf 2000 > "$T/uid"; run_off
+check "TestNpuOff_NotRoot_ChangesNothing" eval '[ $rc -ne 0 ] && has "not root" && [ ! -s "$T/calls" ] && [ "$(cdsp_state)" = running ]'
+
+setup; run; printf '#!/bin/sh\nexit 0\n' > "$B/fakesleep"; run_off
+check "TestNpuOff_ProcessorDoesNotStop_ReportsFailure" eval '[ $rc -ne 0 ] && ! has "NPU OFF" && has "still"'
+
+setup; run; run_off; : > "$T/calls"; run
+check "TestNpuOnOffOn_SecondStart_RunsAgainWithoutSecondInsmod" eval '[ $rc -eq 0 ] && has "NPU state: running" && has "NPU ON" && [ "$(cdsp_state)" = running ] && no_insmod && [ "$(dev_mode)" = 666 ]'
+
+setup; run; out=$(PATH="$B:$PATH" NPU_ROOT="$F" NPU_SLEEP="$B/fakesleep" NPU_LOG="$T/offlog" "$SH" "$T/npu/npu-off.sh" 2>&1 | (read -r first; echo "$first")); rc=0
+check "TestNpuOff_ReaderStopsAfterFirstLine_LogStillComplete" eval 'grep -q "NPU OFF" "$T/offlog"'
+
+L=$(mktemp -d); mkdir -p "$L/dl/NovaNPU"; printf 'echo "ran $*" > "$(dirname "$0")/ran.txt"\n' > "$L/dl/NovaNPU/npu-off.sh"
+launcher_lines "$HERE/../scripts/run-npu-off.sh" "$L/dl"; out="$(cat "$L/dl/NovaNPU/ran.txt" 2>&1) $(ls "$L/dl")"; rc=0
+check "TestLaunchers_run-npu-offLineByLine_RunsOnceWithoutError" eval '[ -f "$L/dl/NovaNPU/ran.txt" ] && ! has "launcher-error"'
 rm -rf "$L"
 
 echo "passed $pass, failed $fail"
