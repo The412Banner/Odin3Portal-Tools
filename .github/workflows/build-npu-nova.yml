@@ -1,0 +1,71 @@
+name: Build NPU module (Retroid Pocket Nova, test)
+on:
+  workflow_dispatch:
+    inputs:
+      ack_tag:
+        description: Android common kernel tag (empty = npu-nova/ack-tag.txt)
+        default: ''
+  push:
+    branches: [feat/retroid-nova-npu]
+    paths: ['npu-nova/**', '.github/workflows/build-npu-nova.yml']
+  pull_request:
+    paths: ['npu-nova/**', '.github/workflows/build-npu-nova.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell checks
+        run: |
+          shellcheck -s sh npu-nova/scripts/*.sh npu-nova/tools/build_module.sh
+          shellcheck -s bash npu-nova/tools/extract_nova_info.sh npu-nova/tools/import_nova_dump.sh npu-nova/tests/test_extract_nova_info.sh
+          grep -rn 'MUTATION-CHECK' npu-nova && exit 1 || true
+      - name: Run script and tool tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y mksh
+          sh npu-nova/tests/test_npu_on.sh
+          TEST_SH=mksh sh npu-nova/tests/test_npu_on.sh
+          python3 -m unittest discover -s npu-nova/tests -p 'test_*.py'
+          bash npu-nova/tests/test_extract_nova_info.sh
+
+  build:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Device inputs present?
+        id: inputs
+        run: |
+          tag="${{ inputs.ack_tag }}"
+          [ -n "$tag" ] || tag=$(cat npu-nova/ack-tag.txt 2>/dev/null || true)
+          if [ -s npu-nova/device.config ] && [ -s npu-nova/device_crcs.json ] && [ -n "$tag" ]; then
+            echo "ack_tag=$tag" >> "$GITHUB_OUTPUT"; echo "ready=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No Nova device dump imported yet (npu-nova/device.config, device_crcs.json, ack-tag.txt): run tools/extract_nova_info.sh, then tools/import_nova_dump.sh"
+          fi
+      - name: Install tools (clang 14, as for the Odin 2 Portal 5.15 kernel)
+        if: steps.inputs.outputs.ready == '1'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libelf-dev libssl-dev dwarves clang-14 lld-14 llvm-14
+          echo "/usr/lib/llvm-14/bin" >> "$GITHUB_PATH"
+      - name: Fetch Android common kernel ${{ steps.inputs.outputs.ack_tag }}
+        if: steps.inputs.outputs.ready == '1'
+        run: git clone --depth 1 --branch "${{ steps.inputs.outputs.ack_tag }}" https://android.googlesource.com/kernel/common ksrc
+      - name: Build and check every import against the device
+        if: steps.inputs.outputs.ready == '1'
+        run: |
+          sh npu-nova/tools/build_module.sh ksrc npu-nova npu-nova/src
+          sha256sum npu-nova/src/npu_enable.ko npu-nova/prebuilt/npu_enable.ko
+          python3 npu-nova/tools/check_imports.py npu-nova/prebuilt/npu_enable.ko npu-nova/device_crcs.json
+          grep -q "^KO_SHA=$(sha256sum npu-nova/prebuilt/npu_enable.ko | cut -d' ' -f1)$" npu-nova/scripts/npu-on.sh || { echo "::error::KO_SHA in npu-on.sh is not the prebuilt"; exit 1; }
+          cmp npu-nova/src/npu_enable.ko npu-nova/prebuilt/npu_enable.ko && echo "rebuild is byte-identical to the prebuilt" || echo "::warning::rebuild differs from the prebuilt (build path / repo commit are embedded)"
+      - uses: actions/upload-artifact@v4
+        if: steps.inputs.outputs.ready == '1'
+        with:
+          name: npu-nova-test
+          path: |
+            npu-nova/src/npu_enable.ko
+            npu-nova/scripts/

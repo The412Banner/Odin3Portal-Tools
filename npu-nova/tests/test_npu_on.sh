@@ -1,0 +1,134 @@
+#!/bin/sh
+# Assertions are single-quoted strings run later by check/eval, so SC2016 does not apply.
+# shellcheck disable=SC2016
+# Tests for scripts/npu-on.sh against a fake device: a fake root (NPU_ROOT) holding the
+# device-tree node, firmware, /proc/modules and remoteproc, plus stub Android commands on PATH.
+# No real waiting: NPU_SLEEP is a stub that plays the remoteproc moving from "start" to "running".
+#   sh tests/test_npu_on.sh          (also run under mksh, the Android shell)
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+SCRIPT=$HERE/../scripts/npu-on.sh
+SH=${TEST_SH:-sh}
+KR=5.15.123-android13-8-gtest
+pass=0; fail=0
+
+setup() {
+  T=$(mktemp -d); F=$T/root; B=$T/bin
+  mkdir -p "$F/proc/device-tree/soc/remoteproc-cdsp@32300000" "$F/vendor/firmware_mnt/image" \
+           "$F/sys/class/remoteproc" "$F/dev" "$B" "$T/npu"
+  printf 'no\0' > "$F/proc/device-tree/soc/remoteproc-cdsp@32300000/status"
+  echo fw > "$F/vendor/firmware_mnt/image/cdsp.mbn"
+  : > "$F/proc/modules"
+  echo "fake module" > "$T/npu/npu_enable.ko"
+  ko_sha=$(sha256sum "$T/npu/npu_enable.ko" | cut -d' ' -f1)
+  sed -e "s/^KERNEL=.*/KERNEL=$KR/" -e "s/^KO_SHA=.*/KO_SHA=$ko_sha/" "$SCRIPT" > "$T/npu/npu-on.sh"
+  printf 'QCS8550' > "$T/soc"; printf '%s' "$KR" > "$T/kr"; printf 0 > "$T/uid"
+  cat > "$B/getprop" <<EOF
+#!/bin/sh
+case "\$1" in ro.soc.model) cat "$T/soc";; init.svc.vendor.cdsprpcd) echo running;; esac
+EOF
+  cat > "$B/uname" <<EOF
+#!/bin/sh
+cat "$T/kr"
+EOF
+  cat > "$B/id" <<EOF
+#!/bin/sh
+cat "$T/uid"
+EOF
+  cat > "$B/setprop" <<EOF
+#!/bin/sh
+echo "setprop \$*" >> "$T/calls"
+EOF
+  cat > "$B/start" <<EOF
+#!/bin/sh
+echo "start \$*" >> "$T/calls"
+EOF
+  # insmod: the module creates the CDSP remoteproc (offline) and shows up in /proc/modules
+  cat > "$B/insmod" <<EOF
+#!/bin/sh
+echo "insmod \$*" >> "$T/calls"
+mkdir -p "$F/sys/class/remoteproc/remoteproc3"
+echo 32300000.remoteproc-cdsp > "$F/sys/class/remoteproc/remoteproc3/name"
+echo offline > "$F/sys/class/remoteproc/remoteproc3/state"
+echo "npu_enable 16384 0 - Live 0x0" >> "$F/proc/modules"
+EOF
+  # sleep: time passes; a requested start completes
+  cat > "$B/fakesleep" <<EOF
+#!/bin/sh
+s="$F/sys/class/remoteproc/remoteproc3/state"
+[ -f "\$s" ] && [ "\$(cat "\$s")" = start ] && echo running > "\$s"
+exit 0
+EOF
+  chmod +x "$B"/*
+  : > "$T/calls"
+}
+
+run() { # run [args] -> sets out, rc
+  out=$(PATH="$B:$PATH" NPU_ROOT="$F" NPU_SLEEP="$B/fakesleep" NPU_INSMOD="$B/insmod" \
+        NPU_LOG="$T/log" "$SH" "$T/npu/npu-on.sh" "$@" 2>&1); rc=$?
+}
+
+check() { # check NAME CONDITION...
+  name=$1; shift
+  if "$@"; then pass=$((pass+1)); echo "ok   $name"; else fail=$((fail+1)); echo "FAIL $name"; echo "     output: $out (rc=$rc)"; fi
+}
+no_insmod() { ! grep -q '^insmod' "$T/calls"; }
+has() { case "$out" in *"$1"*) return 0;; esac; return 1; }
+stopped() { [ "$rc" -ne 0 ] && has "STOP" && no_insmod; }
+
+# Each test: Arrange (setup + change one thing), Act (run), Assert (check)
+setup; rm "$F/vendor/firmware_mnt/image/cdsp.mbn"; run
+check "TestNpuOn_FirmwareMissing_StopsBeforeInsmod" eval 'stopped && has "CDSP firmware"'
+
+setup; rm "$F/vendor/firmware_mnt/image/cdsp.mbn"; echo hdr > "$F/vendor/firmware_mnt/image/cdsp.mdt"; run
+check "TestNpuOn_MdtWithoutSegments_StopsBeforeInsmod" eval 'stopped && has "CDSP firmware"'
+
+setup; rm "$F/vendor/firmware_mnt/image/cdsp.mbn"; : > "$F/vendor/firmware_mnt/image/cdsp.mbn"; run
+check "TestNpuOn_EmptyFirmwareFile_StopsBeforeInsmod" eval 'stopped && has "CDSP firmware"'
+
+setup; rm "$F/vendor/firmware_mnt/image/cdsp.mbn"; mkdir -p "$F/vendor/firmware"; echo h > "$F/vendor/firmware/cdsp.mdt"; echo s > "$F/vendor/firmware/cdsp.b00"; run
+check "TestNpuOn_SplitFirmwareInVendorFirmware_Loads" eval '[ $rc -eq 0 ] && has "firmware: /vendor/firmware/cdsp.mdt" && grep -q "^insmod" "$T/calls"'
+
+setup; sed -i "s/^KERNEL=.*/KERNEL=UNSET/" "$T/npu/npu-on.sh"; run
+check "TestNpuOn_KernelUnset_StopsBeforeInsmod" eval 'stopped && has "no tested kernel"'
+
+setup; sed -i "s/^KO_SHA=.*/KO_SHA=UNSET/" "$T/npu/npu-on.sh"; run
+check "TestNpuOn_ChecksumUnset_StopsBeforeInsmod" eval 'stopped && has "no tested module checksum"'
+
+setup; printf '5.15.149-android13-8-gother' > "$T/kr"; run
+check "TestNpuOn_OtherKernel_StopsBeforeInsmod" eval 'stopped && has "is not the tested"'
+
+setup; printf 'SM8650' > "$T/soc"; run
+check "TestNpuOn_OtherChip_StopsBeforeInsmod" eval 'stopped && has "not QCS8550"'
+
+setup; printf 2000 > "$T/uid"; run
+check "TestNpuOn_NotRoot_StopsBeforeInsmod" eval 'stopped && has "not root"'
+
+setup; rm -r "$F/proc/device-tree/soc/remoteproc-cdsp@32300000"; run
+check "TestNpuOn_NodeMissing_StopsBeforeInsmod" eval 'stopped && has "device-tree node"'
+
+setup; echo "changed" >> "$T/npu/npu_enable.ko"; run
+check "TestNpuOn_ModuleChanged_StopsBeforeInsmod" eval 'stopped && has "checksum differs"'
+
+setup; run --check
+check "TestNpuOn_CheckMode_PreflightOkAndNothingLoaded" eval '[ $rc -eq 0 ] && has "pre-flight OK" && no_insmod && [ ! -s "$T/calls" ]'
+
+setup; run
+check "TestNpuOn_AllChecksPass_LoadsAndStartsNpu" eval '[ $rc -eq 0 ] && has "NPU state: running" && has "NPU ON" && grep -q "^insmod " "$T/calls" && grep -q "^start vendor.cdsprpcd" "$T/calls"'
+
+# Run script as Root starts it from Download (sdcard): the module is loaded from a copy in /data/local/tmp
+setup; run
+check "TestNpuOn_ModuleOutsideTmp_LoadsVerifiedCopyFromDataLocalTmp" eval '[ $rc -eq 0 ] && grep -qx "insmod $F/data/local/tmp/npu-nova/npu_enable.ko" "$T/calls" && cmp -s "$T/npu/npu_enable.ko" "$F/data/local/tmp/npu-nova/npu_enable.ko"'
+
+setup; run; : > "$T/calls"; run
+check "TestNpuOn_AlreadyRunning_DoesNotLoadAgain" eval '[ $rc -eq 0 ] && has "NPU already ON" && no_insmod'
+
+setup; cat > "$B/fakesleep" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+run
+check "TestNpuOn_ProcessorNeverStarts_ExitsWithError" eval '[ $rc -ne 0 ] && has "NPU state: start" && ! has "NPU ON"'
+
+echo "passed $pass, failed $fail"
+[ "$fail" -eq 0 ]

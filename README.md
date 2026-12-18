@@ -103,6 +103,7 @@ Tested on 2026-12-08 on the AYN Odin 3 Portal above, with the NPU turned on by t
 | `root/` | root kit: `run-1` … `run-6` launchers, `RetroidRoot/tools/`, directions |
 | `npu/` | NPU tool: module source, tested prebuilt files, Magisk module, Settings script, test tools |
 | `npu-odin2/` | NPU tool for the Odin 2 Portal: own module source + build config, tested module, Magisk module `o2pnpu`, Settings scripts ([details](npu-odin2/README.md)) |
+| `npu-nova/` | NPU test for the Retroid Pocket Nova (same QCS8550, firmware RPN_V1.0.0.436): module built for its kernel, manual RAM-only `npu-on.sh` (no Magisk, nothing at boot), read-only adb dump script, workflow `build-npu-nova.yml`; not yet run on a Nova ([details](npu-nova/README.md)) |
 | `docs/` | the spec sheet web page (GitHub Pages) |
 | `package.sh` | builds every release zip; files that were tested on the device are checked against their recorded checksums (`npu/TESTED.sha256`) |
 | `.github/workflows/build.yml` | GitHub Actions: runs `package.sh` (and rebuilds the NPU module from source with clang 21.1.8 to check it is byte-identical), uploads the zips |

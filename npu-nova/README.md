@@ -1,0 +1,79 @@
+# Retroid Pocket Nova NPU (test build, not yet run on a Nova)
+
+The Retroid Pocket Nova uses the same Qualcomm QCS8550 as the AYN Odin 2 Portal, whose Hexagon NPU (CDSP, Hexagon V73) is turned on by [`npu-odin2/`](../npu-odin2/). This folder brings the same method to the Nova, **manual and RAM-only**: `npu_enable.ko` sets the CDSP device-tree node back to `okay` and creates the device, and `npu-on.sh` then starts the processor and the `cdsprpcd` service.
+
+**Nothing is persistent.** There is no Magisk module, no `service.d` hook and no boot script. The module lives in RAM, the `/dev` permissions are on tmpfs and the properties set are not `persist.*`. A restart brings back the stock state. The Nova's own root is enough: *Settings > Handheld Settings > Advanced > Run script as Root*, or a pserver root shell.
+
+## What the Nova dump showed
+
+Firmware `RPN_V1.0.0.436_20260722`, device `kalama`, kernel `5.15.123-android13-8-g697b78910a71-dirty`:
+
+| | Nova | Odin 2 Portal |
+|---|---|---|
+| kernel | 5.15.123-android13-8 (own build `g697b78910a71-dirty`) | 5.15.123-android13-8 (`g94ea6c79c823`) |
+| `/proc/config.gz` | **byte-identical** to `npu-odin2/device.config` | |
+| CDSP node | `/soc/remoteproc-cdsp@32300000`, status `no` | same |
+| CDSP firmware | `/vendor/firmware_mnt/image/cdsp.mdt` + `cdsp.b00`…`b15` (split image, no `cdsp.mbn`) | |
+| `/dev/fastrpc*` | none (NPU off) | |
+| stock drivers loaded | `qcom_q6v5_pas`, `cdsp_loader`, `frpc_adsprpc` | same method |
+| symbols the module imports | all 8 present and exported in kallsyms | |
+
+`device.config` is in this folder; the dump's `kallsyms.txt` (25 MB) is not kept.
+
+## The module and its CRCs
+
+`prebuilt/npu_enable.ko` (sha256 `8e201d74…25dfd`) is built by `tools/build_module.sh` / `.github/workflows/build-npu-nova.yml` against Android common kernel `android13-5.15-2023-11_r1` (`ack-tag.txt`, SUBLEVEL 123) with the Nova's `device.config`, clang 14. Its machine code and its `__versions` import table are **identical** to the device-tested `npu-odin2/prebuilt/npu_enable.ko`; only the description string differs.
+
+`device_crcs.json` is the Odin 2 Portal's table. The Nova dump could not give its own: its `kallsyms` has no `__crc_` entries (addresses hidden by kptr_restrict), and its vendor modules load from the vendor_boot ramdisk, so no stock `.ko` was on the filesystem. Using the Odin 2 table is sound because the config is identical and both kernels are the same frozen android13-5.15 GKI generation (KMI symbol CRCs do not change within it). It is still **unverified on a Nova**. If any CRC differs, the kernel refuses the module (`insmod` fails with `disagrees about version of symbol` in dmesg) and nothing is loaded. To verify beforehand, pull any stock module (e.g. from the vendor_boot ramdisk) and run `tools/check_imports.py prebuilt/npu_enable.ko` against `tools/make_device_crcs.py`'s output.
+
+## Run it (until the next restart)
+
+**Settings > Handheld Settings > Advanced > Run script as Root:** copy `scripts/run-npu-preflight.sh`, `scripts/run-npu-on.sh` and `scripts/run-npu-check.sh` to `Download/`, and `scripts/npu-on.sh`, `scripts/npu-check.sh` and `prebuilt/npu_enable.ko` to `Download/NovaNPU/`. First pick `run-npu-preflight.sh`: it runs every check and loads nothing (`pre-flight OK` or a STOP line in `Download/NovaNPU/npu-on-result.txt`). Then pick `run-npu-on.sh`, then read `Download/NovaNPU/npu-on-result.txt`. Pick `run-npu-check.sh` for `Download/NovaNPU-check.txt` (changes nothing).
+
+**adb, from a root shell (pserver):**
+
+```sh
+adb push npu-nova/prebuilt/npu_enable.ko npu-nova/scripts/npu-on.sh npu-nova/scripts/npu-check.sh /data/local/tmp/npu-nova/
+# then, in a root shell on the Nova:
+sh /data/local/tmp/npu-nova/npu-on.sh --check   # pre-flight only, loads nothing
+sh /data/local/tmp/npu-nova/npu-on.sh           # load and start
+sh /data/local/tmp/npu-nova/npu-check.sh        # NPU: ON / OFF and details
+```
+
+Before `insmod`, `npu-on.sh` stops unless every check passes: root; chip `QCS8550`; exactly kernel `5.15.123-android13-8-g697b78910a71-dirty`; the node `/soc/remoteproc-cdsp@32300000` exists; **CDSP firmware present** (a non-empty `cdsp.mbn`, or `cdsp.mdt` with `cdsp.b00`, in `/vendor/firmware_mnt/image`, `/vendor/firmware`, `/odm/firmware`); and the module's sha256 matches. Started from Download, it loads a checksum-verified copy from `/data/local/tmp/npu-nova/`, because insmod from the sdcard is refused. **Off again: restart the device.**
+
+After a successful run, add `TESTED.sha256` (as in `npu-odin2/`) and note the result here.
+
+## Another firmware or a new dump
+
+`tools/extract_nova_info.sh` collects everything above over adb, read-only (root via `su -c`, `su 0 sh -c`, `sudo sh -c` or `ROOT_CMD`), including every stock `.ko` it can reach as root. `tools/import_nova_dump.sh <dump>` turns that folder into `device.config`, `device_crcs.json`, `ack-tag.txt` and `KERNEL=` in `npu-on.sh`. Then rebuild (workflow or `build_module.sh`) and set `KO_SHA`.
+
+```sh
+git clone --depth 1 --branch "$(cat npu-nova/ack-tag.txt)" https://android.googlesource.com/kernel/common ksrc
+sh npu-nova/tools/build_module.sh ksrc npu-nova npu-nova/src     # clang/lld/llvm 14 on PATH
+```
+
+`build_module.sh` is the Odin 2 Portal build as a script. Fed the `npu-odin2/` inputs at CI's paths, it rebuilds `npu-odin2/prebuilt/npu_enable.ko` byte for byte (`8b7525e3…`).
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `src/npu_enable.c` | the module, same code as `npu-odin2/src/npu_enable.c` (GPL-2.0; method idea from [yantalibal-null/Nexagon-sm8750](https://github.com/yantalibal-null/Nexagon-sm8750)) |
+| `prebuilt/npu_enable.ko` | the build described above (not yet run on a Nova) |
+| `device.config`, `device_crcs.json`, `ack-tag.txt` | build inputs |
+| `scripts/npu-on.sh`, `scripts/npu-check.sh` | manual RAM-only start with pre-flight checks (`--check` loads nothing); read-only status |
+| `scripts/run-npu-preflight.sh`, `scripts/run-npu-on.sh`, `scripts/run-npu-check.sh` | launchers for *Run script as Root* (pre-flight only / start / status) |
+| `tools/` | `extract_nova_info.sh` (read-only adb dump), `import_nova_dump.sh`, `make_device_crcs.py`, `check_imports.py`, `find_ack_tag.py`, `build_module.sh` |
+| `tests/` | `test_npu_on.sh` (fake device root, sh and mksh), `test_extract_nova_info.sh` (fake Nova in docker over a fake adb, also checks nothing is written to it), `test_tools.py` |
+
+```sh
+sh npu-nova/tests/test_npu_on.sh
+python3 -m unittest discover -s npu-nova/tests -p 'test_*.py'
+bash npu-nova/tests/test_extract_nova_info.sh    # needs docker
+```
+
+## Known limits
+
+- The O3P Tools app does not use this folder. It picks the Odin 2 Portal profile on any QCS8550, and its exact-kernel check refuses the Nova kernel, so it does nothing on a Nova.
+- Whether the Nova exposes `/dev/adsprpc-smd` or `/dev/fastrpc-cdsp` after the start is not known yet; `npu-on.sh` opens whichever exists.
