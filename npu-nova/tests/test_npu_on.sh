@@ -129,7 +129,7 @@ check "TestNpuOn_CheckMode_PreflightOkAndNothingLoaded" eval '[ $rc -eq 0 ] && h
 setup; run
 check "TestNpuOn_AllChecksPass_LoadsAndStartsNpu" eval '[ $rc -eq 0 ] && has "NPU state: running" && has "NPU ON" && grep -q "^insmod " "$T/calls" && grep -q "^start vendor.cdsprpcd" "$T/calls"'
 
-# Run script as Root starts it from Download (sdcard): the module is loaded from a copy in /data/local/tmp
+# Run script as Root starts it from Documents (sdcard): the module is loaded from a copy in /data/local/tmp
 setup; run
 check "TestNpuOn_ModuleOutsideTmp_LoadsVerifiedCopyFromDataLocalTmp" eval '[ $rc -eq 0 ] && grep -qx "insmod $F/data/local/tmp/npu-nova/npu_enable.ko" "$T/calls" && cmp -s "$T/npu/npu_enable.ko" "$F/data/local/tmp/npu-nova/npu_enable.ko"'
 
@@ -151,9 +151,9 @@ check "TestNpuOn_ReaderStopsAfterFirstLine_LogStillComplete" eval 'grep -q "pre-
 check "TestLaunchers_RunNpuOnSh_DiscardStdout" eval '[ "$(grep -c "npu-on.sh\"* *[-a-z]* *> */dev/null" "$HERE/../scripts/run-npu-on.sh" "$HERE/../scripts/run-npu-preflight.sh" | grep -c ":1$")" = 2 ]'
 
 # Run script as Root runs each launcher line as its own command (hence the "cd" on every line):
-# simulate that, with the NovaNPU folder in Download, and check the result file is the real one.
+# simulate that, with the NovaNPU folder in Documents, and check the result file is the real one.
 launcher_lines() { # launcher_lines FILE DOWNLOAD -> runs every non-comment line in its own sh
-  sed -e "s#/storage/emulated/0/Download#$2#g" -e "s#/system/bin/sh#sh#g" "$1" | grep -v '^#' | while IFS= read -r line; do sh -c "$line"; done
+  sed -e "s#/storage/emulated/0/Documents#$2#g" -e "s#/system/bin/sh#sh#g" "$1" | grep -v '^#' | while IFS= read -r line; do sh -c "$line"; done
 }
 L=$(mktemp -d); mkdir -p "$L/dl/NovaNPU"; printf 'echo "NPU: ON"\n' > "$L/dl/NovaNPU/npu-check.sh"
 launcher_lines "$HERE/../scripts/run-npu-check.sh" "$L/dl"; out=$(cat "$L/dl/NovaNPU-check.txt"); rc=0

@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Retroid Pocket Nova NPU off (TEST): stops the Hexagon NPU (CDSP) without a restart. Safe to run again.
-# Run script as Root: pick Download/run-npu-off.sh (it starts this file). Or in a root shell (pserver):
+# Run script as Root: pick Documents/run-npu-off.sh (it starts this file). Or in a root shell (pserver):
 #   sh /data/local/tmp/npu-nova/npu-off.sh
 #
 # Stops cdsprpcd (nothing uses the NPU any more), then the CDSP processor (powered down, firmware
