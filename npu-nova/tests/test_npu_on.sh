@@ -137,5 +137,22 @@ check "TestNpuOn_ReaderStopsAfterFirstLine_LogStillComplete" eval 'grep -q "pre-
 # The launchers must not depend on anyone reading the script's stdout
 check "TestLaunchers_RunNpuOnSh_DiscardStdout" eval '[ "$(grep -c "npu-on.sh\"* *[-a-z]* *> */dev/null" "$HERE/../scripts/run-npu-on.sh" "$HERE/../scripts/run-npu-preflight.sh" | grep -c ":1$")" = 2 ]'
 
+# Run script as Root runs each launcher line as its own command (hence the "cd" on every line):
+# simulate that, with the NovaNPU folder in Download, and check the result file is the real one.
+launcher_lines() { # launcher_lines FILE DOWNLOAD -> runs every non-comment line in its own sh
+  sed -e "s#/storage/emulated/0/Download#$2#g" -e "s#/system/bin/sh#sh#g" "$1" | grep -v '^#' | while IFS= read -r line; do sh -c "$line"; done
+}
+L=$(mktemp -d); mkdir -p "$L/dl/NovaNPU"; printf 'echo "NPU: ON"\n' > "$L/dl/NovaNPU/npu-check.sh"
+launcher_lines "$HERE/../scripts/run-npu-check.sh" "$L/dl"; out=$(cat "$L/dl/NovaNPU-check.txt"); rc=0
+check "TestLaunchers_RunNpuCheckLineByLine_KeepsReport" eval 'has "NPU: ON" && ! has "not found"'
+rm -r "$L/dl/NovaNPU"; launcher_lines "$HERE/../scripts/run-npu-check.sh" "$L/dl"; out=$(cat "$L/dl/NovaNPU-check.txt"); rc=0
+check "TestLaunchers_RunNpuCheckNoFolder_SaysNotFound" eval 'has "not found"'
+for l in run-npu-on run-npu-preflight; do
+  rm -rf "$L/dl"; mkdir -p "$L/dl/NovaNPU"; printf 'echo "ran $*" > "$(dirname "$0")/ran.txt"\n' > "$L/dl/NovaNPU/npu-on.sh"
+  launcher_lines "$HERE/../scripts/$l.sh" "$L/dl"; out="$(cat "$L/dl/NovaNPU/ran.txt" 2>&1) $(ls "$L/dl")"; rc=0
+  check "TestLaunchers_${l}LineByLine_RunsOnceWithoutError" eval 'has "ran" && ! has "launcher-error"'
+done
+rm -rf "$L"
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
