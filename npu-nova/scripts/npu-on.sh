@@ -5,7 +5,7 @@
 # The only file written outside this folder is a copy of the module in /data/local/tmp/npu-nova
 # (insmod from the sdcard is refused); it does nothing by itself.
 #
-# Run script as Root: pick Download/run-npu-on.sh (it starts this file). Or with adb:
+# Run script as Root: pick Documents/run-npu-on.sh (it starts this file). Or with adb:
 #   adb push npu_enable.ko npu-on.sh npu-check.sh /data/local/tmp/npu-nova/
 #   then in a root shell (pserver):
 #   sh /data/local/tmp/npu-nova/npu-on.sh --check    pre-flight only, loads nothing
@@ -91,7 +91,9 @@ else
   r=$(cdsp_dir)
   [ -n "$r" ] || { say "STOP: no NPU processor entry after loading the module"; exit 1; }
   if [ "$(cat "$r/state")" != "running" ]; then
-    if [ -e "$R/sys/kernel/boot_cdsp/boot" ]; then echo 1 > "$R/sys/kernel/boot_cdsp/boot"; else echo start > "$r/state"; fi
+    # Not /sys/kernel/boot_cdsp/boot: on the Nova cdsp_loader only appears after the first start and
+    # then ignores further boot requests, so a start after npu-off.sh would never happen.
+    echo start > "$r/state"
   fi
   i=0; while [ $i -lt 30 ] && [ "$(cdsp_state)" != "running" ]; do $SLEEP 1; i=$((i+1)); done
   st=$(cdsp_state)

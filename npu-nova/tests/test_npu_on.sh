@@ -167,6 +167,11 @@ for l in run-npu-on run-npu-preflight; do
 done
 rm -rf "$L"
 
+# On the Nova, cdsp_loader creates /sys/kernel/boot_cdsp/boot once our module adds the CDSP device,
+# and then ignores further boot requests: a start after npu-off must go through the remoteproc state.
+setup; run; run_off; mkdir -p "$F/sys/kernel/boot_cdsp"; : > "$F/sys/kernel/boot_cdsp/boot"; run
+check "TestNpuOn_AfterOffWithBootCdspPresent_StartsThroughRemoteprocState" eval '[ $rc -eq 0 ] && has "NPU state: running" && [ "$(cdsp_state)" = running ] && [ ! -s "$F/sys/kernel/boot_cdsp/boot" ]'
+
 # --- npu-off.sh
 setup; run; : > "$T/calls"; run_off
 check "TestNpuOff_Running_StopsHelperThenProcessorAndRestoresDevMode" eval '[ $rc -eq 0 ] && has "NPU OFF" && [ "$(cdsp_state)" = offline ] && grep -qx "stop vendor.cdsprpcd (cdsp running)" "$T/calls" && [ "$(dev_mode)" = 664 ]'
