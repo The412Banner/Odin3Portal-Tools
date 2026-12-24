@@ -1,0 +1,16 @@
+{
+  "__stack_chk_fail": "0xc2c193d2",
+  "__ubsan_handle_cfi_check_fail_abort": "0xdf7a4c69",
+  "_printk": "0x92997ed8",
+  "arm64_const_caps_ready": "0x14b89635",
+  "cpu_hwcap_keys": "0xd14fef22",
+  "kfree": "0x037a0cba",
+  "kstrdup": "0x2d39b0a7",
+  "module_layout": "0x0222dd63",
+  "of_device_is_compatible": "0xb953c4ef",
+  "of_find_device_by_node": "0x0c5776c2",
+  "of_find_node_opts_by_path": "0x160c9308",
+  "of_find_property": "0xba82ac8f",
+  "of_platform_device_create": "0x9b0800fe",
+  "put_device": "0x313a6dce"
+}

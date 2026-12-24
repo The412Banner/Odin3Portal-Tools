@@ -147,7 +147,7 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                     Switch(
                         checked = s.module == ModuleState.ON,
                         onCheckedChange = { ask = if (it) NpuAsk.MODULE_ON else NpuAsk.MODULE_OFF },
-                        enabled = idle && s.rooted && (s.module != ModuleState.NONE || !locked),
+                        enabled = idle && s.rooted && (s.module == ModuleState.ON || (Tools.npu.supportsBoot && s.npuSupported)),
                     )
                 },
                 controlWidth = 60.dp,
@@ -155,7 +155,9 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
             ) {
                     Text("Start at every boot", fontWeight = FontWeight.Medium)
                     Text(
-                        when (s.module) {
+                        if (!Tools.npu.supportsBoot && s.module != ModuleState.ON)
+                            "Temporary activation only on this firmware. Turn it on again after a restart."
+                        else when (s.module) {
                             ModuleState.ON -> "Magisk module ${Tools.MODULE_ID} is installed and on."
                             ModuleState.DISABLED -> "The module switched itself off (a start did not finish, or it was turned off in Magisk)."
                             ModuleState.REMOVING -> "The module is removed at the next restart."

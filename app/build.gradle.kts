@@ -23,6 +23,7 @@ val bundleTools = tasks.register<Sync>("bundleTools") {
     }
     from(rootProject.file("npu-odin2")) {
         into("npu-odin2")
+        include("ev473/prebuilt/npu_enable.ko", "ev473/settings/*.sh")
         include("prebuilt/**", "settings/*.sh", "magisk/npu-on.sh", "TESTED.sha256")
     }
 }

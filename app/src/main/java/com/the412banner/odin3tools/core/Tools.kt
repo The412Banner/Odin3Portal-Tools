@@ -16,6 +16,7 @@ data class NpuProfile(
     val moduleId: String, val moduleZip: String, val onScript: String, val settingsDir: String,
     val downloadDir: String, val rpcNode: String,
 ) {
+    val supportsBoot get() = moduleZip.isNotEmpty()
     val koName get() = koPath.substringAfterLast('/')
 }
 
@@ -34,8 +35,24 @@ object Tools {
         "npu_enable", "npu_enable", "o2pnpu", "o2pnpu-magisk-v1.0.0.zip", "npu-odin2/magisk/npu-on.sh", "npu-odin2/settings",
         "Odin2NPU", "/dev/adsprpc-smd",
     )
-    /** The NPU profile for this device (by chip); other chips get the Odin 3 profile and stay locked. */
-    val npu: NpuProfile = if (Build.SOC_MODEL == ODIN2P_NPU.soc) ODIN2P_NPU else ODIN3_NPU
+    private const val EV473 = "Odin2Portal_EV1.0.0.473_20261022_115810_user"
+    private val ODIN2P_EV473_NPU = ODIN2P_NPU.copy(
+        kernels = listOf("5.15.123-android13-8-ge2422800e10a-dirty"),
+        koPath = "npu-odin2/ev473/prebuilt/npu_enable.ko",
+        koSha256 = "3aebc2458bab9d1212b288fd152f7e3ece433cb2e066c36c76b0bdbc3772e1cf",
+        logTag = "odin473",
+        moduleZip = "", // Temporary only. Never install the .338 boot module here.
+        onScript = "npu-odin2/ev473/settings/npu-on.sh",
+        settingsDir = "npu-odin2/ev473/settings",
+        downloadDir = "Odin2NPU473",
+    )
+
+    // DeviceStatus also checks the exact kernel before enabling activation.
+    val npu: NpuProfile = when {
+        Build.SOC_MODEL != ODIN2P_NPU.soc -> ODIN3_NPU
+        Build.MODEL == "Odin2 Portal" && Build.DISPLAY == EV473 -> ODIN2P_EV473_NPU
+        else -> ODIN2P_NPU
+    }
     val SOC_OK get() = npu.soc
     val KERNEL_OK get() = npu.kernels.first()
     val KO_NAME get() = npu.koName

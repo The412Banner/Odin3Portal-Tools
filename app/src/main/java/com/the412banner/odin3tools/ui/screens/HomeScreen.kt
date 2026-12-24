@@ -100,6 +100,7 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                     FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         ToneChip(s.firmware, Tone.NEUTRAL, wrap = true)
                         if (s.firmwareTested) ToneChip("Tested firmware", Tone.OK, Icons.Rounded.Check)
+                        else if (s.npuSupported && !Tools.npu.supportsBoot) ToneChip("Temporary NPU tested only", Tone.WARN, Icons.Rounded.Warning)
                         else ToneChip("Untested firmware", Tone.WARN, Icons.Rounded.Warning)
                     }
                 }
@@ -155,7 +156,7 @@ fun HomeScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
                 if (s.npu == NpuState.UNKNOWN && !s.rooted) "needs root to read" else Tools.CDSP_NAME.substringAfter('.'),
                 when (s.npu) { NpuState.RUNNING -> Tone.OK; NpuState.ABSENT -> Tone.ERR; else -> null }),
             TileData(Icons.Rounded.Bolt, "NPU at boot", when (s.module) { ModuleState.ON -> "On"; ModuleState.DISABLED -> "Switched off"; ModuleState.REMOVING -> "Removed at restart"; ModuleState.NONE -> "Off"; ModuleState.UNKNOWN -> "—" },
-                "Magisk module ${Tools.MODULE_ID}", when (s.module) { ModuleState.ON -> Tone.OK; ModuleState.DISABLED -> Tone.WARN; else -> null }),
+                if (Tools.npu.supportsBoot) "Magisk module ${Tools.MODULE_ID}" else "Temporary activation only", when (s.module) { ModuleState.ON -> Tone.OK; ModuleState.DISABLED -> Tone.WARN; else -> null }),
             TileData(Icons.Rounded.SdStorage, "Boot backup", if (!s.kit.readable) "—" else if (s.kit.backup) "Saved" else "Not made",
                 if (!s.kit.readable) "allow file access to check" else "Download/RetroidRoot/boot-backup",
                 if (!s.kit.readable) null else if (s.kit.backup) Tone.OK else Tone.WARN),
