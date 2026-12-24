@@ -133,10 +133,10 @@ fun AboutScreen(vm: AppViewModel, wide: Boolean) {
             listOf(
                 "Root kit" to "rootkit ${BuildConfig.ROOTKIT_VERSION} · run-1 … run-6",
                 "NPU module" to "${Tools.KO_NAME} ${Tools.KO_SHA256.take(8)}…${Tools.KO_SHA256.takeLast(4)} (${Tools.npu.device})",
-                "Magisk module" to "${Tools.MODULE_ID} · ${Tools.MODULE_ZIP}",
+                "Magisk module" to (if (Tools.npu.supportsBoot) "${Tools.MODULE_ID} · ${Tools.MODULE_ZIP}" else "Temporary NPU activation only"),
                 "Test tools" to "npu_ping · npu_check · npu_check_unsigned",
                 "Magisk app" to "downloaded from GitHub (topjohnwu), tested with ${Magisk.TESTED}",
-                "Tested on" to "${Tools.FIRMWARE_TESTED} · ${Tools.FIRMWARE_TESTED_ODIN3} (by a user) · ${Tools.KERNEL_OK} · Odin 2 Portal: NPU on V1.0.0.338 (${Tools.ODIN2P_NPU.kernels.first()}), root kit on ${Tools.FIRMWARE_TESTED_ODIN2P.joinToString(" + ")}",
+                "Tested on" to "${Tools.FIRMWARE_TESTED} · ${Tools.FIRMWARE_TESTED_ODIN3} (by a user) · ${Tools.KERNEL_OK} · Odin 2 Portal: NPU on V1.0.0.338 (${Tools.ODIN2P_NPU.kernels.first()}) and EV1.0.0.473 (temporary), root kit on ${Tools.FIRMWARE_TESTED_ODIN2P.joinToString(" + ")}",
             ).forEach { (k, v) ->
                 Row(Modifier.padding(vertical = 4.dp)) {
                     Text(k, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))

@@ -465,6 +465,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setModule(on: Boolean) = action("module") {
+        if (on && (!Tools.npu.supportsBoot || !status.value.npuSupported)) {
+            npuConsole.add("STOP: NPU at boot is unavailable on this build", Kind.ERROR)
+            return@action
+        }
         val d = "/data/adb/modules/${Tools.MODULE_ID}"
         val st = status.value.module
         npuConsole.live.value = true
@@ -520,6 +524,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun npuViaSettings() = action("npu-settings") {
+        if (!status.value.npuSupported || !Tools.koOk()) {
+            npuConsole.add("STOP: unsupported device or incorrect module checksum", Kind.ERROR)
+            return@action
+        }
         runScript(npuConsole, npuSettingsFiles(), "run-npu-on.sh", "Turn on NPU", null,
             "${Tools.DL_DIR}/npu-on-result.txt", { it.contains("NPU ON") || it.contains("NPU already ON") || it.contains("STOP:") },
             "${Tools.DL_DIR}-launcher-error.txt")

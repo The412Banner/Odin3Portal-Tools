@@ -392,7 +392,7 @@ private fun DisclaimerScreen(onAccept: () -> Unit) {
                         "Rooting and changing system behaviour can void your AYN warranty.",
                         "The authors are not liable for any damage, data loss or other problems.",
                         "This app is not made, supported or endorsed by AYN and is not affiliated with AYN.",
-                        "The tools were tested on firmware Odin3Portal_V1.0.0.259_20261202 and Odin2Portal_V1.0.0.338 (the root kit also on V1.0.0.130) only.",
+                        "The tools were tested on firmware Odin3Portal_V1.0.0.259_20261202 and Odin2Portal_V1.0.0.338 (the root kit also on V1.0.0.130). On Odin2Portal_EV1.0.0.473 only temporary NPU activation has been tested.",
                     ).forEach { t ->
                         Row { Text("•  ", color = x.warn); Text(t, fontSize = 13.5.sp, lineHeight = 19.sp) }
                     }
