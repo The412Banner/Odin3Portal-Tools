@@ -1,0 +1,23 @@
+# Files that run on Android or Linux, or are checked against TESTED.sha256, must keep LF line endings,
+# also in a Windows checkout with core.autocrlf=true. CRLF scripts fail on the device, and the app and
+# package.sh bundle these files as they are in the working copy.
+*.sh            text eol=lf
+*.sha256        text eol=lf
+*.prop          text eol=lf
+*.config        text eol=lf
+*.py            text eol=lf
+*.c             text eol=lf
+*.S             text eol=lf
+Kbuild          text eol=lf
+update-binary   text eol=lf
+updater-script  text eol=lf
+gradlew         text eol=lf
+*.bat           text eol=crlf
+
+# Never touch binaries (kernel modules, test tools, keystore, images).
+*.ko            binary
+npu_ping        binary
+*.jks           binary
+*.jar           binary
+*.png           binary
+*.webp          binary
