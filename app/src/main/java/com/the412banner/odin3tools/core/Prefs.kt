@@ -23,6 +23,11 @@ class Prefs(ctx: Context) {
         get() = p.getInt("disclaimer", 0)
         set(v) = p.edit().putInt("disclaimer", v).apply()
 
+    /** The user confirmed turning the NPU on or off in the app once; until then the Quick Settings tile only opens the app. */
+    var npuTileAck: Boolean
+        get() = p.getBoolean("npu_tile_ack", false)
+        set(v) = p.edit().putBoolean("npu_tile_ack", v).apply()
+
     var theme: String
         get() = p.getString("theme", "system") ?: "system"
         set(v) = p.edit().putString("theme", v).apply()

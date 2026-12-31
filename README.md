@@ -28,7 +28,7 @@ O3P Tools puts the root kit, the NPU tool and some extra tools into one Android 
 
 - **Home**: root state, NPU state, boot slot, boot state, kernel and SELinux at a glance.
 - **Root kit**: the same steps as the scripts, run from the app. The last step allows the app in Magisk by itself (Magisk 31.1 has no root pop-up any more).
-- **NPU**: turn the NPU on now or at every start (Magisk module), read its details, run the NPU checks.
+- **NPU**: turn the NPU on now or at every start (Magisk module), turn it off again without a restart, read its details, run the NPU checks. With root, a **Quick Settings tile** (NPU) switches it on and off; it works once you have turned the NPU on or off in the app. Turning off stops the NPU processor and leaves the module loaded but idle; turning on again restarts it without a second module load. Tested on the Odin 3 Portal on 2026-12-31: several off/on cycles, no NPU crash, same NPU details before and after.
 - **Monitor**: live CPU and GPU clocks, temperatures with their limits, battery power, and a game log saved as a CSV file.
 - **Spec sheet**: makes a spec sheet of your own device as a web page, without serial numbers or addresses.
 - **Boot backup**: saves the boot partitions to a folder you pick and puts init_boot back from such a backup after checks.

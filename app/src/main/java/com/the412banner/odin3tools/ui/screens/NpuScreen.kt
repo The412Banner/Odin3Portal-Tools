@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Science
@@ -85,7 +86,7 @@ import com.the412banner.odin3tools.ui.components.Tone
 import com.the412banner.odin3tools.ui.components.TwoPane
 import com.the412banner.odin3tools.ui.theme.LocalExtra
 
-private enum class NpuAsk { ON, MODULE_ON, MODULE_OFF, SETTINGS_ON, SETTINGS_CHECK, DETAILS }
+private enum class NpuAsk { ON, OFF, MODULE_ON, MODULE_OFF, SETTINGS_ON, SETTINGS_CHECK, DETAILS }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,25 +101,29 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
     val running = s.npu == NpuState.RUNNING
     val locked = s.loaded && !s.npuSupported
     val starting = busy == "npu-on" || busy == "npu-settings"
+    val stopping = busy == "npu-off"
+    /** Turned off in the app: the module stays loaded, so only the app's Turn on (remoteproc start) can bring it back. */
+    val offButLoaded = s.npuModLoaded && !running
     val idle = busy == null
 
-    LaunchedEffect(busy) { if (!wide && busy?.let { it in setOf("npu-on", "module", "details", "npu-settings", "npu-check") } == true) scroll.animateScrollTo(scroll.maxValue) }
+    LaunchedEffect(busy) { if (!wide && busy?.let { it in setOf("npu-on", "npu-off", "module", "details", "npu-settings", "npu-check") } == true) scroll.animateScrollTo(scroll.maxValue) }
 
     TwoPane(wide, scroll, left = {
         // status hero
         Surface(Modifier.fillMaxWidth().padding(top = 4.dp), shape = RoundedCornerShape(22.dp), color = x.surf1, border = BorderStroke(1.dp, x.outlineV)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                NpuOrb(running = running, busy = starting, locked = locked)
+                NpuOrb(running = running, busy = starting || stopping, locked = locked)
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     AnimatedContent(
-                        when { locked -> "Locked"; starting -> "Starting…"; running -> "Running"; s.npu == NpuState.UNKNOWN -> "Unknown"; else -> "Off" },
+                        when { locked -> "Locked"; starting -> "Starting…"; stopping -> "Stopping…"; running -> "Running"; s.npuBootPending -> "Starting at boot…"; s.npu == NpuState.UNKNOWN -> "Unknown"; else -> "Off" },
                         transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(150)) }, label = "state",
                     ) { Text(it, fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
                     Text(
                         when {
                             locked -> "Chip or kernel is not the tested one. Nothing will be loaded."
-                            running -> "Stays on until the next restart."
+                            s.npuBootPending -> "The Magisk module starts the NPU about 10 s after boot finished. This page updates by itself."
+                            running -> "Stays on until you turn it off or restart."
                             s.npu == NpuState.UNKNOWN -> "Root is needed to read the NPU state."
                             else -> "Switched off by the bootloader. Turning it on changes no partition."
                         },
@@ -133,14 +138,25 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
         AppCard {
             FitRow(
                 control = {
-                    BusyButton(if (running) "On" else "Turn on", Icons.Rounded.PlayArrow, { ask = NpuAsk.ON },
-                        busy = busy == "npu-on", enabled = idle && s.rooted && !locked && !running)
+                    if (running) BusyButton("Turn off", Icons.Rounded.PowerSettingsNew, { ask = NpuAsk.OFF },
+                        busy = busy == "npu-off", enabled = idle && s.rooted && !locked, style = "tonal")
+                    else BusyButton("Turn on", Icons.Rounded.PlayArrow, { ask = NpuAsk.ON },
+                        busy = busy == "npu-on", enabled = idle && s.rooted && !locked)
                 },
                 lead = { LeadIcon(Icons.Rounded.Bolt, if (running) Tone.OK else Tone.PRIMARY) },
             ) {
-                Text("Turn on now", fontWeight = FontWeight.Medium)
-                Text("Loads ${Tools.KO_NAME} (checksum checked) and starts the NPU until the next restart.", fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (running) "Turn off now" else "Turn on now", fontWeight = FontWeight.Medium)
+                Text(
+                    if (running) "Stops the NPU until you turn it on again or restart. The module stays loaded, idle."
+                    else if (offButLoaded) "The module is still loaded: starts the NPU again without loading it a second time."
+                    else "Loads ${Tools.KO_NAME} (checksum checked) and starts the NPU until the next restart.",
+                    fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            if (s.rooted && !locked) Text(
+                "Quick Settings tile: edit your Quick Settings and add the NPU tile to switch the NPU on and off without opening the app. It works after you turned the NPU on or off here once.",
+                Modifier.padding(top = 10.dp), fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Spacer(Modifier.height(12.dp))
             FitRow(
                 control = {
@@ -200,10 +216,14 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
             }
             FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BusyButton("Turn on via Settings", Icons.Rounded.OpenInNew, { ask = NpuAsk.SETTINGS_ON },
-                    busy = busy == "npu-settings", enabled = idle && !locked && (s.fileAccess || s.rooted), style = "tonal")
+                    busy = busy == "npu-settings", enabled = idle && !locked && !offButLoaded && (s.fileAccess || s.rooted), style = "tonal")
                 BusyButton("Check via Settings", Icons.Rounded.Search, { ask = NpuAsk.SETTINGS_CHECK },
                     busy = busy == "npu-check", enabled = idle && (s.fileAccess || s.rooted), style = "outline")
             }
+            if (offButLoaded) Text(
+                "The NPU was turned off in the app, so its module is still loaded. The Settings script only loads the module and refuses here: use Turn on above or the Quick Settings tile.",
+                Modifier.padding(top = 8.dp), fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             MonoText("Download/run-npu-on.sh · run-npu-check.sh · ${Tools.DL_DIR}/", Modifier.padding(top = 8.dp))
         }
     }, right = { fill ->
@@ -219,13 +239,24 @@ fun NpuScreen(vm: AppViewModel, wide: Boolean, go: (Screen) -> Unit) {
             title = "Turn on the NPU?",
             body = listOf(
                 "The tool checks the chip (${Tools.SOC_OK}), the kernel (${Tools.KERNEL_OK}) and the module checksum, then loads the kernel module ${Tools.KO_NAME} as root.",
-                "The NPU stays on until the next restart. The module cannot be unloaded; a restart turns the NPU off again.",
+                "The NPU stays on until you turn it off (here or with the Quick Settings tile) or restart. The module cannot be unloaded; turning off stops the NPU and leaves the module idle.",
                 if (ask == NpuAsk.SETTINGS_ON) "The app copies run-npu-on.sh and ${Tools.DL_DIR}/ to Download and opens Settings, where you pick run-npu-on.sh in Run script as Root."
-                else "The app runs the script as root through Magisk.",
+                else "The app runs it as root (Magisk, or AYN root)."
             ),
             confirm = "Turn on",
             extraChecks = listOf("I understand a kernel module is loaded into the running system."),
-            onConfirm = { if (ask == NpuAsk.ON) vm.npuOn() else vm.npuViaSettings() }, onDismiss = close,
+            // Read ask now, not in the lambda: RiskDialog calls onDismiss (ask = null) before onConfirm.
+            onConfirm = if (ask == NpuAsk.ON) vm::npuOn else vm::npuViaSettings, onDismiss = close,
+        )
+        NpuAsk.OFF -> RiskDialog(
+            title = "Turn off the NPU?",
+            body = listOf(
+                "Stops cdsprpcd and the NPU processor (CDSP) as root. Apps using the NPU right now (llama.cpp, QNN) lose it.",
+                "${Tools.KO_NAME} cannot be unloaded: it stays loaded but idle. Turn on starts the NPU again without loading it a second time; a restart is the full reset.",
+                "Turning the NPU off and on without a restart was tested on the Retroid Pocket Nova, not yet on this device. If it does not stop, restart the device.",
+            ),
+            confirm = "Turn off",
+            onConfirm = { vm.npuOff() }, onDismiss = close,
         )
         NpuAsk.MODULE_ON -> RiskDialog(
             title = "Start the NPU at every boot?",

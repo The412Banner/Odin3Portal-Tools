@@ -34,7 +34,10 @@ object Shell {
     private var dir: File? = null
     private val seq = AtomicInteger()
 
+    /** Once per process: the app screen and the Quick Settings tile both call it, and a second run would delete running jobs' files. */
+    @Synchronized
     fun init(ctx: Context) {
+        if (dir != null) return
         val d = File(ctx.filesDir, "ps")
         // Jobs left by a killed app process (e.g. a live log) keep running as root: stop their process groups.
         val left = d.listFiles { f -> f.name.endsWith(".p") }?.mapNotNull { runCatching { it.readText().trim().toInt() }.getOrNull() }.orEmpty()

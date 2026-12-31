@@ -65,7 +65,8 @@ object Tools {
     val rootKitDir get() = File(dir, "root")
     val npuSettingsDir get() = File(dir, npu.settingsDir)
 
-    /** Copies assets/tools to filesDir/tools once per installed APK build. */
+    /** Copies assets/tools to filesDir/tools once per installed APK build. Synchronized: the app and the tile may both call it. */
+    @Synchronized
     fun extract(ctx: Context) {
         dir = File(ctx.filesDir, "tools")
         val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)

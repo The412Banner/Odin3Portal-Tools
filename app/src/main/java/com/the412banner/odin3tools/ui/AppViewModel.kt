@@ -15,6 +15,7 @@ import com.the412banner.odin3tools.core.LineBuffer
 import com.the412banner.odin3tools.core.Magisk
 import com.the412banner.odin3tools.core.ModuleState
 import com.the412banner.odin3tools.core.Net
+import com.the412banner.odin3tools.core.NpuPower
 import com.the412banner.odin3tools.core.NpuState
 import com.the412banner.odin3tools.core.PServer
 import com.the412banner.odin3tools.core.Prefs
@@ -180,6 +181,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         Shell.init(ctx)
+        // The Quick Settings tile can switch the NPU while the app is open: read the state again, and redraw the tile after app actions.
+        viewModelScope.launch { NpuPower.changed.collect { NpuPower.updateTile(ctx); refresh() } }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { runCatching { Tools.extract(ctx) }.onFailure { appLog.add("tool files: ${it.message}", Kind.ERROR, 'E', "app") } }
             appLog.add("app ${BuildConfig.VERSION_NAME} start, tools rootkit ${BuildConfig.ROOTKIT_VERSION} / npu ${BuildConfig.NPU_VERSION}", tag = "app")
@@ -205,6 +208,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val s = runCatching { StatusLoader.load(ctx) }.getOrElse { status.value.copy(loaded = true) }
             status.value = s
             refreshing.value = false
+            // Opened right after boot: the Magisk module starts the NPU a little later. Look again until it is up.
+            if (s.npuBootPending) launch { delay(4_000); if (busy.value == null) refresh() }
             if (s.rooted && s.npu == NpuState.RUNNING && npuDetails.value == null && !autoDetailsTried && busy.value == null && Tools.hasCheckTools()) {
                 autoDetailsTried = true
                 readDetails()
@@ -450,18 +455,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------------------------------------------------------- NPU
 
-    fun npuOn() = action("npu-on") {
-        val s = status.value
-        if (!s.npuSupported) { npuConsole.add("STOP: chip ${s.soc} / kernel ${s.kernel} is not the tested one", Kind.ERROR); return@action }
-        if (!Tools.koOk()) { npuConsole.add("STOP: module file checksum is wrong", Kind.ERROR); return@action }
-        val cmd = "NPU_KO=${Shell.quote(Tools.ko.absolutePath)} NPU_LOG=/dev/stdout sh ${Shell.quote(Tools.npuOnScript.absolutePath)}"
-        npuConsole.add("$ su -c sh npu-on.sh", Kind.CMD)
+    fun npuOn() = npuPower(true)
+
+    /** Stops the NPU until it is turned on again or the device restarts (the module stays loaded, idle). */
+    fun npuOff() = npuPower(false)
+
+    private fun npuPower(on: Boolean) = action(if (on) "npu-on" else "npu-off") {
+        prefs.npuTileAck = true // the user confirmed the risk dialog: the Quick Settings tile may switch the NPU now
         npuConsole.live.value = true
-        val code = Shell.stream(cmd, true) { npuConsole.add(it, classify(it)) }
+        val code = if (on) NpuPower.on(ctx) { npuConsole.add(it, if (it.startsWith("$ ")) Kind.CMD else classify(it)) }
+        else NpuPower.off(ctx) { npuConsole.add(it, if (it.startsWith("$ ")) Kind.CMD else classify(it)) }
         Shell.su("dmesg | grep -i -E 'remoteproc-cdsp|${Tools.npu.logTag}' | grep -v 'avc:' | tail -n 4").lines.forEach { npuConsole.add("[kernel] $it", Kind.DIM) }
         npuConsole.live.value = false
-        log("npu on: exit $code", if (code == 0) Kind.OK else Kind.ERROR)
-        snack(if (code == 0) "NPU is running" else "NPU did not start (see output)")
+        log("npu ${if (on) "on" else "off"}: exit $code", if (code == 0) Kind.OK else Kind.ERROR)
+        snack(when {
+            on && code == 0 -> "NPU is running"
+            on -> "NPU did not start (see output)"
+            code == 0 -> "NPU is off"
+            else -> "NPU did not stop (see output)"
+        })
     }
 
     fun setModule(on: Boolean) = action("module") {
@@ -520,6 +532,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun npuViaSettings() = action("npu-settings") {
+        val s = status.value
+        if (s.npuModLoaded && s.npu != NpuState.RUNNING) {
+            // The tested Settings script stops when the module is loaded but the NPU is off (turned off in the app).
+            npuConsole.add("STOP: the NPU was turned off in the app and its module is still loaded; use Turn on or the Quick Settings tile", Kind.ERROR)
+            snack("Use Turn on: the Settings script cannot restart the NPU")
+            return@action
+        }
         runScript(npuConsole, npuSettingsFiles(), "run-npu-on.sh", "Turn on NPU", null,
             "${Tools.DL_DIR}/npu-on-result.txt", { it.contains("NPU ON") || it.contains("NPU already ON") || it.contains("STOP:") },
             "${Tools.DL_DIR}-launcher-error.txt")

@@ -9,6 +9,9 @@ import java.io.File
 enum class NpuState { RUNNING, OFF, ABSENT, UNKNOWN }
 enum class ModuleState { NONE, ON, DISABLED, REMOVING, UNKNOWN }
 
+/** How long after boot the Magisk module may still be about to start the NPU (boot_completed + 10 s + load, with margin). */
+const val BOOT_START_WINDOW_MS = 180_000L
+
 data class DeviceStatus(
     val model: String = Build.MODEL,
     val soc: String = Build.SOC_MODEL,
@@ -25,6 +28,8 @@ data class DeviceStatus(
     val selinux: String = "",
     val npu: NpuState = NpuState.UNKNOWN,
     val module: ModuleState = ModuleState.UNKNOWN,
+    /** The NPU kernel module is loaded (it cannot be unloaded until a restart). With the NPU off, it was turned off in the app. */
+    val npuModLoaded: Boolean = false,
     val moduleLog: String? = null,
     val fileAccess: Boolean = false,
     val kit: KitFiles = KitFiles(),
@@ -33,6 +38,12 @@ data class DeviceStatus(
     val socOk get() = soc == Tools.SOC_OK
     val kernelOk get() = kernel in Tools.npu.kernels
     val npuSupported get() = socOk && kernelOk
+    /**
+     * The Magisk module will start the NPU soon: it is on, the NPU has not come up yet, and the device booted less than
+     * [BOOT_START_WINDOW_MS] ago (the module waits for boot_completed, then 10 s). The app checks again until it is up.
+     */
+    val npuBootPending get() = loaded && npuSupported && module == ModuleState.ON && npu != NpuState.RUNNING && !npuModLoaded &&
+        android.os.SystemClock.elapsedRealtime() < BOOT_START_WINDOW_MS
     val isOdinPortal get() = model.equals("Odin3 Portal", ignoreCase = true)
     val isOdin3 get() = model.equals("Odin3", ignoreCase = true)
     val isOdin2Portal get() = model.equals("Odin2 Portal", ignoreCase = true)
@@ -93,6 +104,7 @@ object StatusLoader {
             selinux = props["selinux"].orEmpty(),
             npu = npuState(root),
             module = if (root) moduleState() else ModuleState.UNKNOWN,
+            npuModLoaded = root && Shell.su("grep -q '^${Tools.npu.kmodName} ' /proc/modules && echo yes").out.contains("yes"),
             moduleLog = if (root) Shell.su("tail -n 1 /data/adb/modules/${Tools.MODULE_ID}/npu.log 2>/dev/null").out.trim().ifBlank { null } else null,
             fileAccess = Storage.hasFileAccess(),
             kit = kitFiles(),
